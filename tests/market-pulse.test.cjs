@@ -35,6 +35,18 @@ const fixtures = tickers.map((ticker, i) => ({
 }))
 const render = (benchmarks = fixtures, period = '1M') => renderToStaticMarkup(React.createElement(BenchmarkBar, { benchmarks, period }))
 
+test('locks user-requested order across shuffled database rows without mutating input', () => {
+  const expected = ['S&amp;P 500', 'Nasdaq', 'Dow', 'Intl Dev', 'BTC', 'DXY']
+  const labels = html => [...html.matchAll(/>(S&amp;P 500|Nasdaq|Dow|Intl Dev|BTC|DXY)<\/p>/g)].map(m => m[1])
+  for (const data of [[...fixtures].reverse(), [fixtures[5], ...fixtures.slice(0, 5)], fixtures]) {
+    const before = data.map(row => row.ticker)
+    assert.deepEqual(labels(render(data)), expected)
+    assert.deepEqual(data.map(row => row.ticker), before)
+    assert.deepEqual(labels(render(data, '1Y')), expected)
+  }
+  assert.deepEqual(labels(render(fixtures.slice(0, 4).reverse())), expected.slice(0, 4))
+})
+
 test('renders the original four and DXY/BTC as six unchanged-style tiles', () => {
   const html = render()
   for (const label of ['S&amp;P 500', 'Nasdaq', 'Dow', 'Intl Dev', 'DXY', 'BTC']) assert.ok(html.includes(`>${label}</p>`), label)
@@ -69,7 +81,7 @@ test('empty and pre-migration four-row datasets remain supported', () => {
 const priceLabels = html => [...html.matchAll(/<p class="[^"]*text-\[8px\][^"]*">([^<]*)<\/p>/g)].map(match => match[1])
 test('latest prices use two decimals and grouping, with dollars only for EFA/BTC', () => {
   const html = render()
-  assert.deepEqual(priceLabels(html), ['6,123.46', '20,123.40', '44,123.00', '$98.10', '103.46', '$102,345.68'])
+  assert.deepEqual(priceLabels(html), ['6,123.46', '20,123.40', '44,123.00', '$98.10', '$102,345.68', '103.46'])
   assert.match(html, /text-right text-\[8px\].*text-slate-400 dark:text-slate-500/)
   assert.equal((html.match(/width="13" height="13"/g) || []).length, 6)
 })

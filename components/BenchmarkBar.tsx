@@ -8,6 +8,8 @@ interface Props {
   period:     Period
 }
 
+const DISPLAY_ORDER = ['^GSPC', '^IXIC', '^DJI', 'EFA', 'BTC-USD', 'DX-Y.NYB']
+
 const META: Record<string, {
   Icon: React.ComponentType<{ size?: number; className?: string }>
   short: string
@@ -29,6 +31,14 @@ function formatBenchmarkPrice(price: number | null | undefined, ticker: string):
 export default function BenchmarkBar({ benchmarks, period }: Props) {
   if (!benchmarks.length) return null
 
+  // Database reads have no guaranteed order; never mutate the caller's array.
+  const rank = (ticker: string) => {
+    const index = DISPLAY_ORDER.indexOf(ticker)
+    return index === -1 ? DISPLAY_ORDER.length : index
+  }
+  const orderedBenchmarks = [...benchmarks].sort((a, b) =>
+    rank(a.ticker) - rank(b.ticker) || a.ticker.localeCompare(b.ticker))
+
   return (
     <div className="mb-7">
       <div className="flex items-center justify-between mb-3 px-0.5">
@@ -41,7 +51,7 @@ export default function BenchmarkBar({ benchmarks, period }: Props) {
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
-        {benchmarks.map(b => {
+        {orderedBenchmarks.map(b => {
           const val  = getPeriodValue(b, period)
           const pos  = val !== null && val >= 0
           const meta = META[b.ticker] ?? { Icon: BarChartIcon, short: b.name }
