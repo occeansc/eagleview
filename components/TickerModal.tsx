@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal }                  from 'react-dom'
 import type { SectorHolding }            from '@/lib/types'
 import { formatPrice }                   from '@/lib/types'
-import { BookmarkIcon, CloseIcon, SunIcon, MoonIcon }  from './Icons'
+import { BookmarkIcon, CloseIcon }       from './Icons'
+import TickerKeyStats                    from './TickerKeyStats'
 import { useTheme }                      from './ThemeProvider'
 import { useWatchlist }                  from '@/lib/watchlist'
 import type { TickerInfo }               from '@/app/api/ticker-info/[symbol]/route'
@@ -25,7 +26,7 @@ const clientCache = new Map<string, TickerInfo>()
 // expiration for the lifetime of the browser session, so a ticker viewed
 // before this change would otherwise stay permanently stuck with an old,
 // incomplete cached shape no matter what the server now returns.
-const CLIENT_CACHE_VERSION = 'v3'
+const CLIENT_CACHE_VERSION = 'v4'
 
 /* ── Tile palette — consistent with HeatmapClient ──────────────────────── */
 type Pal = { bg: string; text: string; muted: string }
@@ -69,17 +70,6 @@ function fmtEmployees(n: number | null): string | null {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M employees`
   if (n >= 1_000)     return `${Math.round(n / 1_000)}K employees`
   return `${n} employees`
-}
-
-function fmtEarningsDate(iso: string): string {
-  // This modal is the only surface that adds the weekday; other earnings views
-  // retain their existing date formats. Local midnight prevents date-only
-  // earnings values from shifting to the previous calendar day by time zone.
-  return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  })
 }
 
 const TILES: { label: string; key: keyof SectorHolding }[] = [
@@ -295,73 +285,7 @@ export default function TickerModal({ holding, sectorName, onClose }: Props) {
 
           </div>
 
-          {/* Key Stats section */}
-          {(loading || info?.marketCap || info?.peRatio || info?.week52High || info?.nextEarnings) && (
-            <div className="px-5 pb-5">
-              <div className="h-px bg-slate-100 dark:bg-white/10 mb-4" />
-              <p className="text-[8px] font-bold tracking-[0.10em] uppercase text-slate-400 dark:text-slate-500 mb-3">
-                Key Stats
-              </p>
-
-              {loading ? (
-                <div className="grid grid-cols-2 gap-2.5 animate-pulse">
-                  {[0, 1, 2, 3].map(i => (
-                    <div key={i} className="h-14 rounded-[12px] bg-slate-100 dark:bg-white/5" />
-                  ))}
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="rounded-[12px] px-3 py-2.5 bg-slate-50 dark:bg-white/5 border border-slate-200/60 dark:border-white/10">
-                    <p className="text-[8px] font-bold tracking-[0.07em] uppercase text-slate-400 dark:text-slate-500 mb-1">
-                      Market Cap
-                    </p>
-                    <p className="text-[14px] font-bold text-slate-800 dark:text-slate-200 tabular-nums">
-                      {info?.marketCap ?? '—'}
-                    </p>
-                  </div>
-
-                  <div className="rounded-[12px] px-3 py-2.5 bg-slate-50 dark:bg-white/5 border border-slate-200/60 dark:border-white/10">
-                    <p className="text-[8px] font-bold tracking-[0.07em] uppercase text-slate-400 dark:text-slate-500 mb-1">
-                      P/E Ratio
-                    </p>
-                    <p className="text-[14px] font-bold text-slate-800 dark:text-slate-200 tabular-nums">
-                      {info?.peRatio != null ? `${info.peRatio}x` : '—'}
-                    </p>
-                  </div>
-
-                  <div className="rounded-[12px] px-3 py-2.5 bg-slate-50 dark:bg-white/5 border border-slate-200/60 dark:border-white/10">
-                    <p className="text-[8px] font-bold tracking-[0.07em] uppercase text-slate-400 dark:text-slate-500 mb-1">
-                      52W High
-                    </p>
-                    <p className="text-[14px] font-bold text-slate-800 dark:text-slate-200 tabular-nums">
-                      {info?.week52High != null ? formatPrice(info.week52High) : '—'}
-                    </p>
-                  </div>
-
-                  <div className="rounded-[12px] px-3 py-2.5 bg-slate-50 dark:bg-white/5 border border-slate-200/60 dark:border-white/10">
-                    <p className="text-[8px] font-bold tracking-[0.07em] uppercase text-slate-400 dark:text-slate-500 mb-1">
-                      Next Earnings
-                    </p>
-                    <div className="flex items-center gap-1.5">
-                      <p className="text-[14px] font-bold text-slate-800 dark:text-slate-200 tabular-nums">
-                        {info?.nextEarnings ? fmtEarningsDate(info.nextEarnings) : '—'}
-                      </p>
-                      {info?.earningsTime === 'bmo' && (
-                        <span className="flex items-center gap-0.5 text-[8px] font-bold bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-200/50 dark:border-amber-500/25 px-1.5 py-0.5 rounded-full shrink-0">
-                          <SunIcon size={8} /> BMO
-                        </span>
-                      )}
-                      {info?.earningsTime === 'amc' && (
-                        <span className="flex items-center gap-0.5 text-[8px] font-bold bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-200/50 dark:border-sky-500/25 px-1.5 py-0.5 rounded-full shrink-0">
-                          <MoonIcon size={8} /> AMC
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+          <TickerKeyStats info={info} loading={loading} />
 
           {/* About section */}
           <div className="px-5 pb-5">

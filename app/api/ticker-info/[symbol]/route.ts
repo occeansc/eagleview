@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { yahooPriceToBook, yahoo200DayAverage } from '@/lib/ticker-stats'
 
 export interface TickerInfo {
   description:  string | null
@@ -9,6 +10,8 @@ export interface TickerInfo {
   marketCap:    string | null           // Yahoo's own pre-formatted string, e.g. "3.45T"
   peRatio:      number | null           // trailing P/E, rounded to 1 decimal
   week52High:   number | null           // raw price
+  priceToBook: number | null           // positive ratio with positive book value
+  twoHundredDayAverage: number | null  // Yahoo 200-day average price, USD only
   nextEarnings: string | null           // ISO date, e.g. "2026-07-22"
   earningsTime: 'bmo' | 'amc' | 'unspecified' | null
 }
@@ -20,7 +23,7 @@ const WARM_TTL = 4 * 60 * 60 * 1000
 // to WARM_TTL, exactly what happened when marketCap/peRatio/week52High/
 // nextEarnings/earningsTime were added but existing cached entries (keyed
 // only by symbol) kept being served without them.
-const SCHEMA_VERSION = 'v5'
+const SCHEMA_VERSION = 'v6'
 
 const COMPANY_SIGNALS = [
   'company','corporation','incorporated','founded','headquartered',
@@ -200,6 +203,7 @@ async function fetchYahooProfile(symbol: string): Promise<{
   description: string | null; industry: string | null; employees: number | null
   country: string | null; website: string | null
   marketCap: string | null; peRatio: number | null; week52High: number | null
+  twoHundredDayAverage: number | null
 } | null> {
   const result = await fetchYahooQuoteSummary(symbol, 'assetProfile,summaryProfile,summaryDetail', 'profile')
   if (!result) return null
@@ -230,7 +234,15 @@ async function fetchYahooProfile(symbol: string): Promise<{
     country:   asset?.country           ?? summary?.country           ?? null,
     website:   asset?.website           ?? summary?.website           ?? null,
     marketCap, peRatio, week52High,
+    twoHundredDayAverage: yahoo200DayAverage(detail),
   }
+}
+
+// Isolate this additional module so a Yahoo statistics failure cannot remove
+// the existing profile/summaryDetail stats or the independent earnings card.
+async function fetchYahooPriceToBook(symbol: string): Promise<number | null> {
+  const result = await fetchYahooQuoteSummary(symbol, 'defaultKeyStatistics', 'key-statistics')
+  return yahooPriceToBook(result?.defaultKeyStatistics)
 }
 
 /* ── Layer 1b: calendarEvents — fully isolated, independent request ──────────
@@ -334,9 +346,10 @@ export async function GET(req: NextRequest, { params }: { params: { symbol: stri
   }
 
   // Waterfall: Yahoo structured API → Yahoo webpage meta → Wikipedia
-  const [profileResult, calendarResult] = await Promise.all([
+  const [profileResult, calendarResult, priceToBook] = await Promise.all([
     fetchYahooProfile(symbol),
     fetchYahooCalendar(symbol),
+    fetchYahooPriceToBook(symbol),
   ])
   let description = profileResult?.description ?? null
 
@@ -359,6 +372,8 @@ export async function GET(req: NextRequest, { params }: { params: { symbol: stri
     marketCap:    profileResult?.marketCap    ?? null,
     peRatio:      profileResult?.peRatio      ?? null,
     week52High:   profileResult?.week52High   ?? null,
+    priceToBook,
+    twoHundredDayAverage: profileResult?.twoHundredDayAverage ?? null,
     nextEarnings: calendarResult?.nextEarnings ?? null,
     earningsTime: calendarResult?.earningsTime ?? null,
   }
