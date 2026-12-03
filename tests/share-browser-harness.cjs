@@ -1,0 +1,40 @@
+// Isolated real-component browser harness. No Next app, secrets or database.
+// Usage: node tests/share-browser-harness.cjs <scratch-output-directory>
+const fs = require('node:fs')
+const path = require('node:path')
+const ts = require('typescript')
+const root = path.resolve(__dirname, '..')
+const out = path.resolve(process.argv[2])
+fs.mkdirSync(out, { recursive: true })
+const sources = ['components/TickerModal.tsx', 'components/ShareSheet.tsx', 'components/TickerKeyStats.tsx', 'components/ThemeProvider.tsx', 'components/Icons.tsx', 'lib/watchlist.ts', 'lib/history.ts', 'lib/shareSnapshot.ts', 'lib/types.ts', 'lib/ticker-stats.ts']
+let bundle = 'const factories = {}, cache = {};\n'
+for (const file of sources) {
+  const code = ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), { fileName: file, compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText
+  bundle += `factories[${JSON.stringify(file)}] = function(require,module,exports){${code}\n};\n`
+}
+bundle += `
+function resolve(name, from) {
+  if(name.startsWith('@/')) name = name.slice(2);
+  else if(name.startsWith('.')) { const a = from.split('/'); a.pop(); for(const p of name.split('/')) { if(p==='..') a.pop(); else if(p!=='.') a.push(p) } name = a.join('/') }
+  return factories[name+'.tsx'] ? name+'.tsx' : factories[name+'.ts'] ? name+'.ts' : name;
+}
+function req(name, from='') {
+  if(name==='react') return React;
+  if(name==='react-dom') return ReactDOM;
+  if(name==='react/jsx-runtime') return {jsx: (t,p,k)=>React.createElement(t,{...p,key:k}), jsxs: (t,p,k)=>React.createElement(t,{...p,key:k}), Fragment:React.Fragment};
+  // Only framework transport is adapted; modal/sheet/renderer/providers are real.
+  if(name==='next/dynamic') return loader=>{const C=React.lazy(()=>new Promise(resolve=>setTimeout(()=>loader().then(resolve),150))); return props=>React.createElement(React.Suspense,{fallback:null},React.createElement(C,props))};
+  const id=resolve(name,from); if(cache[id]) return cache[id].exports;
+  const module={exports:{}}; cache[id]=module;
+  if(!factories[id]) throw Error('Unknown module '+id);
+  factories[id](n=>req(n,id),module,module.exports); return module.exports;
+}
+window.renderSnapshot = req('lib/shareSnapshot.ts').renderSnapshot;
+const holding = {id:1,sector_id:1,ticker:'AAPL',company_name:'Apple Inc. · Browser fixture',price:100,day_pct:1,week_pct:2,month_pct:3,quarter_pct:4,half_year_pct:5,ytd_pct:6,year_pct:7,five_year_pct:8};
+function App(){const [open,setOpen]=React.useState(true); return React.createElement(req('components/ThemeProvider.tsx').ThemeProvider,null,open?React.createElement(req('components/TickerModal.tsx').default,{holding,sectorName:'Technology',onClose:()=>setOpen(false)}):React.createElement('p',null,'Parent closed'))}
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+`
+fs.writeFileSync(path.join(out, 'bundle.js'), bundle)
+for (const [pkg, name] of [['react', 'react.development.js'], ['react-dom', 'react-dom.development.js']]) fs.copyFileSync(path.join(root, 'node_modules', pkg, 'umd', name), path.join(out, name))
+fs.writeFileSync(path.join(out, 'index.html'), '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"></head><body><div id="root"></div><script src="react.development.js"></script><script src="react-dom.development.js"></script><script src="bundle.js"></script></body></html>')
+console.log('Isolated browser harness generated:', out)

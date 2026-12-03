@@ -1,14 +1,19 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import dynamic                          from 'next/dynamic'
 import { createPortal }                  from 'react-dom'
 import type { SectorHolding }            from '@/lib/types'
 import { formatPrice }                   from '@/lib/types'
-import { BookmarkIcon, CloseIcon }       from './Icons'
+import { BookmarkIcon, CloseIcon, ShareIcon } from './Icons'
 import TickerKeyStats                    from './TickerKeyStats'
 import { useTheme }                      from './ThemeProvider'
 import { useWatchlist }                  from '@/lib/watchlist'
 import type { TickerInfo }               from '@/app/api/ticker-info/[symbol]/route'
+
+// Loaded on demand — the share sheet (and its canvas renderer) only downloads
+// the first time someone taps Share.
+const ShareSheet = dynamic(() => import('./ShareSheet'), { ssr: false })
 
 interface Props {
   holding:    SectorHolding
@@ -88,11 +93,20 @@ export default function TickerModal({ holding, sectorName, onClose }: Props) {
   const [mounted,  setMounted]  = useState(false)
   const [info,     setInfo]     = useState<TickerInfo | null>(null)
   const [loading,  setLoading]  = useState(true)
+  const [shareOpen, setShareOpen] = useState(false)
+  const shareTriggerRef = useRef<HTMLButtonElement>(null)
   const overlayRef              = useRef<HTMLDivElement>(null)
   const abortRef                = useRef<AbortController | null>(null)
   const { toggle, isPinned }    = useWatchlist()
 
   useEffect(() => { setMounted(true) }, [])
+  useEffect(() => {
+    const parent = overlayRef.current
+    if (!parent) return
+    if (shareOpen) parent.setAttribute('inert', '')
+    else parent.removeAttribute('inert')
+    return () => parent.removeAttribute('inert')
+  }, [shareOpen])
 
   /* Fetch company info — check client cache first */
   useEffect(() => {
@@ -124,10 +138,10 @@ export default function TickerModal({ holding, sectorName, onClose }: Props) {
   }, [holding.ticker])
 
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape' && !shareOpen) onClose() }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [onClose])
+  }, [onClose, shareOpen])
 
   // Lock body scroll — position:fixed (not just overflow:hidden) because
   // iOS Safari can still scroll the background via touch gestures with
@@ -165,9 +179,12 @@ export default function TickerModal({ holding, sectorName, onClose }: Props) {
   const gradRgb  = neutral ? '148,163,184' : pos ? '16,185,129' : '244,63,94'
   const headerBg = `linear-gradient(180deg, rgba(${gradRgb},${alpha}) 0%, rgba(255,255,255,0) 100%)`
 
-  return createPortal(
+  return (
+    <>
+    {createPortal(
     <div
       ref={overlayRef}
+      aria-hidden={shareOpen || undefined}
       className="fixed inset-0 flex flex-col justify-end sm:justify-center sm:items-center sm:p-6 bg-black/30 backdrop-blur-[2px]"
       style={{ zIndex: 10001 }}
       onClick={e => { if (e.target === overlayRef.current) onClose() }}
@@ -339,20 +356,36 @@ export default function TickerModal({ holding, sectorName, onClose }: Props) {
           <p className="text-[10px] text-slate-400 dark:text-slate-500">
             Eagleview v4.6.4
           </p>
-          {info?.website && (
-            <a
-              href={info.website}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[10px] text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 underline underline-offset-2 transition-colors"
+          <div className="flex items-center gap-3">
+            {info?.website && (
+              <a
+                href={info.website}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[10px] text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 underline underline-offset-2 transition-colors"
+              >
+                Website ↗
+              </a>
+            )}
+            <button
+              ref={shareTriggerRef}
+              onClick={e => { e.stopPropagation(); setShareOpen(true) }}
+              className="flex items-center gap-1.5 h-8 pl-3 pr-3.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[11px] font-bold shadow-sm hover:opacity-90 active:scale-[0.97] transition-all"
+              aria-label={`Share ${holding.ticker} snapshot`}
             >
-              Website ↗
-            </a>
-          )}
+              <ShareIcon size={12} />
+              Share
+            </button>
+          </div>
         </div>
 
       </div>
     </div>,
     document.body,
+    )}
+    {shareOpen && (
+      <ShareSheet holding={holding} sectorName={sectorName} returnFocus={shareTriggerRef} onClose={() => setShareOpen(false)} />
+    )}
+    </>
   )
 }
