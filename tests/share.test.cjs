@@ -14,6 +14,11 @@ function load(relative, deps = {}) {
   new Function('require', 'module', 'exports', outputText)(name => deps[name] ?? require(name), module, module.exports)
   return module.exports
 }
+test('share renderer omits the removed dashboard-return disclaimer', () => {
+  const source = fs.readFileSync(path.join(root, 'lib/shareSnapshot.ts'), 'utf8')
+  assert.doesNotMatch(source, /Stored dashboard returns|May differ from chart period/)
+})
+
 const history = load('lib/history.ts')
 const { HISTORY_RANGES, RANGE_QUERY, RANGE_LABEL, isHistoryRange, isHistorySymbol, downsample, parseYahooChart, computeChange } = history
 const chart = (times, closes, meta = {}) => ({ chart: { result: [{ timestamp: times, indicators: { quote: [{ close: closes }] }, meta: { symbol: 'AAPL', currency: 'USD', exchangeTimezoneName: 'America/New_York', ...meta } }] } })

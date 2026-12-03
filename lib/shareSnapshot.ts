@@ -401,8 +401,6 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
     hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
   }).format(new Date(input.history.points[input.history.points.length - 1][0] * 1000)) : null
   ctx.fillText(asOf ? `Yahoo bar · ${asOf} · USD · Price change, not total return` : 'Stored dashboard price · Update time unavailable · USD', PAD, 631)
-  setFont(ctx, 18, 600)
-  ctx.fillText('Stored dashboard returns · May differ from chart period / refresh time', PAD, 1105)
 
   // ── Performance tiles ────────────────────────────────────────────────────
   const n = input.perf.length || 1
