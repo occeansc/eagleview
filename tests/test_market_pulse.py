@@ -38,6 +38,33 @@ class MarketPulseTests(unittest.TestCase):
         self.assertEqual([b['ticker'] for b in updater.BENCHMARKS], SYMBOLS)
         self.assertEqual([b['name'] for b in updater.BENCHMARKS][-2:], ['DXY', 'BTC'])
 
+    def test_large_real_moves_are_not_discarded_by_percentage(self):
+        index = pd.bdate_range('2026-11-18', periods=6)
+        series = pd.Series([11.09, 12.0, 14.0, 15.0, 10.0, 27.86], index=index)
+        result = updater.calc_returns(series)
+        self.assertEqual(result['week_pct'], 151.22)
+        self.assertEqual(result['day_pct'], 178.6)
+        # Large split-adjusted moves remain valid; magnitude is not a split detector.
+        adjusted = pd.Series([10.0] * 5 + [200.0], index=index)
+        self.assertEqual(updater.calc_returns(adjusted)['week_pct'], 1900.0)
+
+    def test_live_large_moves_are_not_discarded(self):
+        index = pd.bdate_range('2025-01-02', periods=6)
+        result = updater.calc_returns(pd.Series([11.09] * 6, index=index), 27.86)
+        self.assertEqual(result['week_pct'], 151.22)
+        self.assertEqual(result['day_pct'], 151.22)
+
+    def test_invalid_reference_prices_remain_unavailable(self):
+        index = pd.bdate_range('2026-01-05', periods=6)
+        for invalid in [0.0, -1.0, float('inf'), -float('inf')]:
+            with self.subTest(invalid=invalid):
+                series = pd.Series([invalid, 10.0, 10.0, 10.0, invalid, 20.0], index=index)
+                result = updater.calc_returns(series)
+                self.assertIsNone(result.get('week_pct'))
+                self.assertIsNone(result.get('day_pct'))
+                self.assertIsNone(result.get('ytd_pct'))
+        self.assertIsNone(updater.calc_returns(pd.Series([10.0, 20.0], index=index[:2]))['week_pct'])
+
     def test_existing_session_returns_unchanged(self):
         result = updater.calc_returns(self.series)
         for field, count in [('day_pct', 1), ('week_pct', 5), ('month_pct', 21),

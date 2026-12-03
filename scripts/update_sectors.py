@@ -793,16 +793,8 @@ def calc_returns(
         if ref_series.empty:
             ref_series = series
 
-    # Sanity thresholds for SHORT periods only — genuine day-over-day or
-    # week-over-week moves beyond these are exceedingly rare for any real
-    # company (even a volatile penny stock) and almost always indicate a
-    # stale pre-split "previous close" rather than real price action. A
-    # 1-for-N reverse split produces a false jump of ~(N-1)*100%, and an
-    # N-for-1 forward split produces a false drop of ~(1-1/N)*100% — both
-    # land far outside these thresholds while leaving legitimate huge
-    # multi-month/YTD moves (already confirmed real elsewhere in this
-    # universe) completely untouched.
-    SHORT_PERIOD_CAPS = {1: 100.0, 5: 150.0}  # {days: max abs % swing}
+    # Return magnitude alone is not evidence of bad data. Prices are validated
+    # below; split adjustment remains the historical downloader's responsibility.
 
     # A Bitcoin daily history includes weekends: 21 rows is NOT one month.
     # Keep existing session-count semantics for stocks, indices and EFA intact.
@@ -831,25 +823,21 @@ def calc_returns(
             if len(series) <= days:
                 return None
             past = float(series.iloc[-(days + 1)])
-        if not past:
+        if not 0 < past < float('inf'):
             return None
-        value = round((current - past) / past * 100, 2)
-        cap = SHORT_PERIOD_CAPS.get(days)
-        if cap is not None and abs(value) > cap:
-            log.warning(
-                f"    ⚠ Suspicious {days}-day return {value:+.1f}% "
-                f"(|{value:.1f}%| > {cap:.0f}% cap) — likely stale pre-split "
-                f"price, discarding as bad data"
-            )
+        value = (current / past - 1) * 100
+        if not -float('inf') < value < float('inf'):
             return None
-        return value
+        return round(value, 2)
 
     year  = datetime.now(ZoneInfo("America/New_York")).year
     ytd_s = ref_series[ref_series.index.year == year] if use_live_anchor else series[series.index.year == year]
     ytd   = None
     if not ytd_s.empty:
         start = float(ytd_s.iloc[0])
-        ytd   = round((current - start) / start * 100, 2) if start else None
+        if 0 < start < float('inf'):
+            ytd_value = (current / start - 1) * 100
+            ytd = round(ytd_value, 2) if -float('inf') < ytd_value < float('inf') else None
 
     result = {
         "day_pct":       pct(1),
