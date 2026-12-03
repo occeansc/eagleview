@@ -1,5 +1,5 @@
 """Optional browser regression: installed Python Playwright + Chrome required.
-Run after harness generation / Tailwind compilation (see docs/asset-share.md).
+Run after tests/share-browser-harness.cjs and Tailwind compilation.
 All network is local or explicitly intercepted; fixture prices are not live.
 """
 import base64
@@ -124,6 +124,67 @@ try:
         page.keyboard.press('Escape')
         page.get_by_role('dialog').wait_for(state='detached')
         context.close()
+        # Sector uses real HoldingsModal, child TickerModal and both real sheets.
+        for mobile in [False, True]:
+            context = browser.new_context(viewport={'width': 375 if mobile else 1280, 'height': 812 if mobile else 1000}, accept_downloads=True)
+            page = context.new_page()
+            errors = []
+            page.on('pageerror', lambda err: errors.append(str(err)))
+            page.route('**/api/ticker-info/**', lambda route: route.fulfill(json={}))
+            page.route('**/api/history/**', lambda route: route.fulfill(json=fixture))
+            page.goto(origin + '/?sector')
+            trigger = page.get_by_role('button', name='Share Technology sector snapshot')
+            trigger.click()
+            sheet = page.get_by_role('dialog')
+            sheet.wait_for()
+            page.wait_for_function("[...document.querySelectorAll('[role=dialog] button')].some(b=>b.textContent.includes('Download')&&!b.disabled)")
+            assert page.locator('[inert]').count() == 1
+            assert page.evaluate("document.body.style.position==='fixed'")
+            buttons = sheet.get_by_role('button')
+            buttons.last.focus(); page.keyboard.press('Tab')
+            assert sheet.get_by_role('button', name='Close', exact=True).evaluate('(el)=>el===document.activeElement')
+            for theme in ['light', 'dark']:
+                with page.expect_download() as dl:
+                    sheet.get_by_role('button', name='Download image').click()
+                assert dl.value.suggested_filename == 'eagleview-sector-technology-3M.png'
+                dl.value.save_as(out / ('sector-' + ('mobile-' if mobile else 'desktop-') + theme + '.png'))
+                if theme == 'light':
+                    sheet.get_by_role('button', name='Toggle snapshot theme').click()
+                    page.wait_for_function("[...document.querySelectorAll('[role=dialog] button')].some(b=>b.textContent.includes('Download')&&!b.disabled)")
+            page.screenshot(path=str(out / ('sector-mobile-sheet.png' if mobile else 'sector-desktop-sheet.png')))
+            for period in ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', '5Y']:
+                sheet.get_by_role('button', name=period, exact=True).click()
+                page.wait_for_function("[...document.querySelectorAll('[role=dialog] button')].some(b=>b.textContent.includes('Download')&&!b.disabled)")
+            page.keyboard.press('Escape')
+            sheet.wait_for(state='detached')
+            page.wait_for_function("document.activeElement?.getAttribute('aria-label')==='Share Technology sector snapshot'")
+            assert page.locator('[inert]').count() == 0
+            assert page.evaluate("document.body.style.position==='fixed'")
+            row = page.get_by_role('button').filter(has_text='AAPL')
+            row.focus(); page.keyboard.press('Enter')
+            page.get_by_role('button', name='Share AAPL snapshot').wait_for()
+            assert page.locator('[inert]').count() == 1
+            page.get_by_role('button', name='Share AAPL snapshot').click()
+            page.get_by_role('dialog').wait_for()
+            assert page.locator('[inert]').count() == 2
+            page.keyboard.press('Escape')
+            page.get_by_role('dialog').wait_for(state='detached')
+            page.keyboard.press('Escape')
+            page.get_by_role('button', name='Share AAPL snapshot').wait_for(state='detached')
+            assert trigger.is_visible()
+            assert page.evaluate("document.body.style.position==='fixed'")
+            # Simulate session expiry/unmount with child modal still mounted.
+            row.click()
+            page.get_by_role('button', name='Share AAPL snapshot').click()
+            page.get_by_role('dialog').wait_for()
+            page.evaluate('window.endSession()')
+            page.get_by_text('Parent closed', exact=True).wait_for()
+            assert page.get_by_role('dialog').count() == 0
+            assert page.locator('[inert]').count() == 0
+            assert page.evaluate("document.body.style.position==='' && document.body.style.overflow===''")
+            assert not errors, errors
+            context.close()
+            print(('mobile' if mobile else 'desktop') + ': sector PNG light/dark, all eight periods, focus/inert, nested asset Escape, scroll and session teardown passed')
         browser.close()
         print('Mock native cancellation, share/copy rejection download fallbacks, canvas failure recovery passed')
 finally:

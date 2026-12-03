@@ -31,7 +31,7 @@ export const SNAPSHOT_H = 1350
 const SANS = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
 
-interface Palette {
+export interface Palette {
   bgTop: string; bgBottom: string
   text: string; muted: string; faint: string
   line: string; panel: string; panelBorder: string
@@ -39,14 +39,14 @@ interface Palette {
   glowAlpha: number; shadowGlow: boolean
 }
 
-const DARK: Palette = {
+export const DARK: Palette = {
   bgTop: '#0e131d', bgBottom: '#07090e',
   text: '#f1f5f9', muted: '#8391a7', faint: '#566377',
   line: 'rgba(255,255,255,0.07)', panel: 'rgba(255,255,255,0.035)', panelBorder: 'rgba(255,255,255,0.09)',
   up: '#34d399', down: '#fb7185', flat: '#94a3b8',
   glowAlpha: 0.2, shadowGlow: true,
 }
-const LIGHT: Palette = {
+export const LIGHT: Palette = {
   bgTop: '#ffffff', bgBottom: '#eef1f6',
   text: '#0f172a', muted: '#64748b', faint: '#94a3b8',
   line: 'rgba(15,23,42,0.08)', panel: 'rgba(15,23,42,0.03)', panelBorder: 'rgba(15,23,42,0.09)',
@@ -54,15 +54,15 @@ const LIGHT: Palette = {
   glowAlpha: 0.12, shadowGlow: false,
 }
 
-type Ctx = CanvasRenderingContext2D
+export type Ctx = CanvasRenderingContext2D
 
-function rgba(hex: string, a: number): string {
+export function rgba(hex: string, a: number): string {
   const h = hex.replace('#', '')
   const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16)
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
 }
 
-function rr(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
+export function rr(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
   const rad = Math.min(r, w / 2, h / 2)
   ctx.beginPath()
   ctx.moveTo(x + rad, y)
@@ -73,11 +73,11 @@ function rr(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
   ctx.closePath()
 }
 
-const setFont = (ctx: Ctx, size: number, weight: number, mono = false) => {
+export const setFont = (ctx: Ctx, size: number, weight: number, mono = false) => {
   ctx.font = `${weight} ${size}px ${mono ? MONO : SANS}`
 }
 
-function ellipsize(ctx: Ctx, text: string, maxW: number): string {
+export function ellipsize(ctx: Ctx, text: string, maxW: number): string {
   if (ctx.measureText(text).width <= maxW) return text
   let t = text
   while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1)
@@ -85,7 +85,7 @@ function ellipsize(ctx: Ctx, text: string, maxW: number): string {
 }
 
 /** Largest size ≤ start (down to min) at which text fits maxW. */
-function fitSize(ctx: Ctx, text: string, maxW: number, start: number, min: number, weight: number, mono = false): number {
+export function fitSize(ctx: Ctx, text: string, maxW: number, start: number, min: number, weight: number, mono = false): number {
   let size = start
   setFont(ctx, size, weight, mono)
   while (size > min && ctx.measureText(text).width > maxW) {
@@ -96,7 +96,7 @@ function fitSize(ctx: Ctx, text: string, maxW: number, start: number, min: numbe
 }
 
 /** Letter-spaced text (ctx.letterSpacing is not available everywhere). */
-function tracked(ctx: Ctx, text: string, x: number, y: number, spacing: number, align: 'left' | 'right' = 'left') {
+export function tracked(ctx: Ctx, text: string, x: number, y: number, spacing: number, align: 'left' | 'right' = 'left') {
   const widths = Array.from(text).map(ch => ctx.measureText(ch).width)
   const total = widths.reduce((a, b) => a + b, 0) + spacing * (widths.length - 1)
   let cx = align === 'right' ? x - total : x
@@ -107,7 +107,7 @@ function tracked(ctx: Ctx, text: string, x: number, y: number, spacing: number, 
   })
 }
 
-function drawEagle(ctx: Ctx, x: number, y: number, width: number, color: string) {
+export function drawEagle(ctx: Ctx, x: number, y: number, width: number, color: string) {
   // Same geometry as EagleIcon (viewBox 0 0.85 24 19).
   const s = width / 24
   ctx.save()
@@ -124,7 +124,7 @@ function drawEagle(ctx: Ctx, x: number, y: number, width: number, color: string)
   ctx.restore()
 }
 
-function fmtSigned(v: number, digits: number, suffix = ''): string {
+export function fmtSigned(v: number, digits: number, suffix = ''): string {
   return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(digits)}${suffix}`
 }
 
@@ -149,7 +149,7 @@ function fmtDate(ts: number, range: HistoryRange, tz: string | null, long = fals
   }
 }
 
-function drawBackground(ctx: Ctx, p: Palette, accent: string) {
+export function drawBackground(ctx: Ctx, p: Palette, accent: string) {
   const g = ctx.createLinearGradient(0, 0, 0, SNAPSHOT_H)
   g.addColorStop(0, p.bgTop)
   g.addColorStop(1, p.bgBottom)

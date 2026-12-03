@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import dynamic                          from 'next/dynamic'
+import { useModalScrollLock, useDialogFocus } from '@/lib/modalScroll'
 import { createPortal }                  from 'react-dom'
 import type { SectorHolding }            from '@/lib/types'
 import { formatPrice }                   from '@/lib/types'
@@ -147,25 +148,8 @@ export default function TickerModal({ holding, sectorName, onClose }: Props) {
   // iOS Safari can still scroll the background via touch gestures with
   // overflow:hidden alone; fixing position genuinely removes the body
   // from document flow, which iOS respects correctly.
-  useEffect(() => {
-    const scrollY = window.scrollY
-    const body = document.body
-    const prev = {
-      position: body.style.position, top: body.style.top,
-      width: body.style.width, overflow: body.style.overflow,
-    }
-    body.style.position = 'fixed'
-    body.style.top      = `-${scrollY}px`
-    body.style.width    = '100%'
-    body.style.overflow = 'hidden'
-    return () => {
-      body.style.position = prev.position
-      body.style.top      = prev.top
-      body.style.width    = prev.width
-      body.style.overflow = prev.overflow
-      window.scrollTo(0, scrollY)
-    }
-  }, [])
+  useModalScrollLock()
+  useDialogFocus(overlayRef, mounted && !shareOpen)
 
   if (!mounted) return null
 

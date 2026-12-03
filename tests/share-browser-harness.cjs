@@ -6,7 +6,7 @@ const ts = require('typescript')
 const root = path.resolve(__dirname, '..')
 const out = path.resolve(process.argv[2])
 fs.mkdirSync(out, { recursive: true })
-const sources = ['components/TickerModal.tsx', 'components/ShareSheet.tsx', 'components/TickerKeyStats.tsx', 'components/ThemeProvider.tsx', 'components/Icons.tsx', 'lib/watchlist.ts', 'lib/history.ts', 'lib/shareSnapshot.ts', 'lib/types.ts', 'lib/ticker-stats.ts']
+const sources = ['components/HoldingsModal.tsx', 'components/SectorShareSheet.tsx', 'lib/sectorSnapshot.ts', 'lib/modalScroll.ts', 'components/TickerModal.tsx', 'components/ShareSheet.tsx', 'components/TickerKeyStats.tsx', 'components/ThemeProvider.tsx', 'components/Icons.tsx', 'lib/watchlist.ts', 'lib/history.ts', 'lib/shareSnapshot.ts', 'lib/types.ts', 'lib/ticker-stats.ts']
 let bundle = 'const factories = {}, cache = {};\n'
 for (const file of sources) {
   const code = ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), { fileName: file, compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText
@@ -19,6 +19,7 @@ function resolve(name, from) {
   return factories[name+'.tsx'] ? name+'.tsx' : factories[name+'.ts'] ? name+'.ts' : name;
 }
 function req(name, from='') {
+  if(name==='@/lib/supabase') return {getSupabaseClient:()=>({from:()=>({select:()=>({eq:()=>Promise.resolve({data:[holding,{...holding,id:2,ticker:'DOWN',quarter_pct:-12},{...holding,id:3,ticker:'FLAT',quarter_pct:0}]})})})})};
   if(name==='react') return React;
   if(name==='react-dom') return ReactDOM;
   if(name==='react/jsx-runtime') return {jsx: (t,p,k)=>React.createElement(t,{...p,key:k}), jsxs: (t,p,k)=>React.createElement(t,{...p,key:k}), Fragment:React.Fragment};
@@ -31,7 +32,9 @@ function req(name, from='') {
 }
 window.renderSnapshot = req('lib/shareSnapshot.ts').renderSnapshot;
 const holding = {id:1,sector_id:1,ticker:'AAPL',company_name:'Apple Inc. · Browser fixture',price:100,day_pct:1,week_pct:2,month_pct:3,quarter_pct:4,half_year_pct:5,ytd_pct:6,year_pct:7,five_year_pct:8};
-function App(){const [open,setOpen]=React.useState(true); return React.createElement(req('components/ThemeProvider.tsx').ThemeProvider,null,open?React.createElement(req('components/TickerModal.tsx').default,{holding,sectorName:'Technology',onClose:()=>setOpen(false)}):React.createElement('p',null,'Parent closed'))}
+const sector={...holding,name:'Technology',stock_count:3,updated_at:'2026-07-22T14:35:00Z',quarter_pct:24.62,half_year_pct:null,five_year_pct:812.4,quarter_rank:2,quarter_rank_change:5,prev_quarter_pct:22.82,breadth_3m:67};
+window.endSession=()=>{};
+function App(){const [open,setOpen]=React.useState(true); window.endSession=()=>setOpen(false); return React.createElement(req('components/ThemeProvider.tsx').ThemeProvider,null,open?location.search.includes('sector')?React.createElement(req('components/HoldingsModal.tsx').default,{sector,period:'3M',benchmarks:[{...holding,ticker:'^GSPC',quarter_pct:10.32}],onClose:()=>setOpen(false)}):React.createElement(req('components/TickerModal.tsx').default,{holding,sectorName:'Technology',onClose:()=>setOpen(false)}):React.createElement('p',null,'Parent closed'))}
 ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
 `
 fs.writeFileSync(path.join(out, 'bundle.js'), bundle)

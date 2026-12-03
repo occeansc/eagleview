@@ -1,14 +1,19 @@
 'use client'
 
 import { useEffect, useState, useRef, forwardRef } from 'react'
+import dynamic from 'next/dynamic'
+import { useModalScrollLock, useDialogFocus } from '@/lib/modalScroll'
 import { createPortal } from 'react-dom'
 import {
   SectorHolding, Sector, Benchmark, Period,
   getPeriodValue, getMomentumDelta, getBreadth, getRankChange, formatPrice, PERIOD_LABELS,
 } from '@/lib/types'
 import { getSupabaseClient } from '@/lib/supabase'
-import { CloseIcon, ZapIcon, ChevronDownIcon } from './Icons'
+import { CloseIcon, ZapIcon, ChevronDownIcon, ShareIcon } from './Icons'
 import TickerModal from './TickerModal'
+
+// Loaded on demand — only downloads the first time someone taps Share.
+const SectorShareSheet = dynamic(() => import('./SectorShareSheet'), { ssr: false })
 
 interface Props {
   sector:     Sector
@@ -36,9 +41,13 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
   const [holdings, setHoldings]     = useState<SectorHolding[]>([])
   const [loading, setLoading]       = useState(true)
   const [selectedTicker, setSelectedTicker] = useState<SectorHolding | null>(null)
+  const [shareOpen, setShareOpen] = useState(false)
+  const shareTriggerRef = useRef<HTMLButtonElement>(null)
+  const overlayRef      = useRef<HTMLDivElement>(null)
   const [localPeriod, setLocalPeriod]   = useState<Period>(period)
   const [dropdownOpen, setDropdownOpen] = useState<'return' | 'ranked' | null>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const tickerTriggerRef = useRef<HTMLElement | null>(null)
   const scrollRef   = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -49,8 +58,17 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
       .then(({ data }) => { setHoldings(data ?? []); setLoading(false) })
   }, [sector.id])
 
+  // While the share sheet is open the popup behind it is inert (no focus, no clicks).
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const el = overlayRef.current
+    if (!el) return
+    if (shareOpen || selectedTicker) el.setAttribute('inert', '')
+    else el.removeAttribute('inert')
+    return () => el.removeAttribute('inert')
+  }, [shareOpen, selectedTicker])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !shareOpen && !selectedTicker) onClose() }
     const onClickOutsideDropdown = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node))
         setDropdownOpen(null)
@@ -61,31 +79,14 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
       window.removeEventListener('keydown', onKey)
       document.removeEventListener('mousedown', onClickOutsideDropdown)
     }
-  }, [onClose])
+  }, [onClose, shareOpen, selectedTicker])
 
   // Lock body scroll — position:fixed (not just overflow:hidden) because
   // iOS Safari can still scroll the background via touch gestures with
   // overflow:hidden alone; fixing position genuinely removes the body
   // from document flow, which iOS respects correctly.
-  useEffect(() => {
-    const scrollY = window.scrollY
-    const body = document.body
-    const prev = {
-      position: body.style.position, top: body.style.top,
-      width: body.style.width, overflow: body.style.overflow,
-    }
-    body.style.position = 'fixed'
-    body.style.top      = `-${scrollY}px`
-    body.style.width    = '100%'
-    body.style.overflow = 'hidden'
-    return () => {
-      body.style.position = prev.position
-      body.style.top      = prev.top
-      body.style.width    = prev.width
-      body.style.overflow = prev.overflow
-      window.scrollTo(0, scrollY)
-    }
-  }, [])
+  useModalScrollLock()
+  useDialogFocus(overlayRef, !shareOpen && !selectedTicker)
 
   const sectorVal     = getPeriodValue(sector, localPeriod)
   const momentumDelta = getMomentumDelta(sector, localPeriod)
@@ -127,8 +128,11 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
   const posCount = sorted.filter(h => (getPeriodValue(h, localPeriod) ?? 0) >= 0).length
 
   return (
-    /* Full-screen fixed overlay — rendered into document.body via portal */
+    <>
+    {/* Full-screen fixed overlay — rendered into document.body via portal */}
     <div
+      ref={overlayRef}
+      aria-hidden={shareOpen || !!selectedTicker || undefined}
       className="fixed inset-0 z-[9999] flex flex-col justify-end sm:justify-center sm:items-center sm:p-6"
       style={{ background: 'rgba(15,23,42,0.55)', backdropFilter: 'blur(8px)' }}
       onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}
@@ -157,7 +161,17 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
               <CloseIcon size={14} />
             </button>
 
-            <h2 className="text-[22px] font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-tight pr-10 mb-4">
+            <button
+              ref={shareTriggerRef}
+              onClick={() => setShareOpen(true)}
+              disabled={loading}
+              className="absolute right-[3.75rem] top-5 w-8 h-8 disabled:opacity-40 bg-white/70 dark:bg-slate-900/70 hover:bg-white dark:hover:bg-slate-900 flex items-center justify-center rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors shadow-sm"
+              aria-label={`Share ${sector.name} sector snapshot`}
+            >
+              <ShareIcon size={14} />
+            </button>
+
+            <h2 className="text-[22px] font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-tight pr-24 mb-4">
               {sector.name}
             </h2>
 
@@ -278,7 +292,10 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
                   return (
                     <div
                       key={h.id}
-                      onClick={() => setSelectedTicker(h)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tickerTriggerRef.current = e.currentTarget; setSelectedTicker(h) } }}
+                      onClick={e => { tickerTriggerRef.current = e.currentTarget; setSelectedTicker(h) }}
                       className="flex items-center gap-2 py-2 px-3 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer group"
                     >
                       <span className="text-[11px] text-slate-300 dark:text-slate-600 w-5 text-right shrink-0 font-mono tabular-nums">
@@ -319,15 +336,27 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
         </div>
       </div>
 
+    </div>
+      {shareOpen && (
+        <SectorShareSheet
+          sector={sector}
+          holdings={holdings}
+          benchmarks={benchmarks}
+          period={localPeriod}
+          returnFocus={shareTriggerRef}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
+
       {/* Ticker detail — opens stacked on top of this modal (z-[10001]) */}
       {selectedTicker && (
         <TickerModal
           holding={selectedTicker}
           sectorName={sector.name}
-          onClose={() => setSelectedTicker(null)}
+          onClose={() => { setSelectedTicker(null); requestAnimationFrame(() => tickerTriggerRef.current?.focus()) }}
         />
       )}
-    </div>
+    </>
   )
 }
 
