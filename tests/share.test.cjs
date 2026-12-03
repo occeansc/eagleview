@@ -17,6 +17,9 @@ function load(relative, deps = {}) {
 test('share renderer omits the removed dashboard-return disclaimer', () => {
   const source = fs.readFileSync(path.join(root, 'lib/shareSnapshot.ts'), 'utf8')
   assert.doesNotMatch(source, /Stored dashboard returns|May differ from chart period/)
+  assert.doesNotMatch(source, /Yahoo bar|Price change, not total return|tracked\(ctx, 'EAGLEVIEW'|input\.siteLabel,/)
+  assert.match(source, /asOf \?\? 'Timestamp unavailable', 450\), PAD, 1308/)
+  assert.match(source, /Delayed data · Not investment advice/)
 })
 
 const history = load('lib/history.ts')

@@ -316,9 +316,6 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
 
   // ── Brand bar ────────────────────────────────────────────────────────────
   drawEagle(ctx, PAD, 78, 46, p.text)
-  ctx.fillStyle = p.text
-  setFont(ctx, 28, 800)
-  tracked(ctx, 'EAGLEVIEW', PAD + 46 + 18, 112, 5)
   ctx.fillStyle = p.muted
   setFont(ctx, 26, 600)
   ctx.textAlign = 'right'
@@ -392,15 +389,14 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
   // ── Chart ────────────────────────────────────────────────────────────────
   drawChart(ctx, p, accent, input.history, change ? change.baseline : null, { x: PAD, y: 650, w: CW, h: 392 })
 
-  // Label the two data sources: provider chart bars versus stored dashboard returns.
-  ctx.fillStyle = p.muted
-  setFont(ctx, 20, 600)
-  ctx.textAlign = 'left'
-  const asOf = input.history ? new Intl.DateTimeFormat('en-US', {
-    timeZone: input.history.timezone ?? 'UTC', month: 'short', day: 'numeric', year: 'numeric',
-    hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
-  }).format(new Date(input.history.points[input.history.points.length - 1][0] * 1000)) : null
-  ctx.fillText(asOf ? `Yahoo bar · ${asOf} · USD · Price change, not total return` : 'Stored dashboard price · Update time unavailable · USD', PAD, 631)
+  // Preserve the provider bar timestamp for the understated footer.
+  const stamp = input.history ? new Date(input.history.points[input.history.points.length - 1][0] * 1000) : null
+  const zone = input.history?.timezone ?? 'UTC'
+  const asOf = stamp ? `${new Intl.DateTimeFormat('en-US', {
+    timeZone: zone, month: 'short', day: 'numeric', year: 'numeric',
+  }).format(stamp)} at ${new Intl.DateTimeFormat('en-US', {
+    timeZone: zone, hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+  }).format(stamp)}` : null
 
   // ── Performance tiles ────────────────────────────────────────────────────
   const n = input.perf.length || 1
@@ -428,13 +424,12 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
   // ── Footer ───────────────────────────────────────────────────────────────
   ctx.fillStyle = p.line
   ctx.fillRect(PAD, 1262, CW, 2)
-  drawEagle(ctx, PAD, 1286, 28, p.faint)
-  ctx.fillStyle = p.muted
-  setFont(ctx, 25, 700)
-  ctx.textAlign = 'left'
-  ctx.fillText(ellipsize(ctx, input.siteLabel, 350), PAD + 28 + 12, 1308)
   ctx.fillStyle = p.faint
-  setFont(ctx, 21, 600)
+  setFont(ctx, 19, 500)
+  ctx.textAlign = 'left'
+  ctx.fillText(ellipsize(ctx, asOf ?? 'Timestamp unavailable', 450), PAD, 1308)
+  ctx.fillStyle = p.faint
+  setFont(ctx, 19, 500)
   ctx.textAlign = 'right'
   ctx.fillText('Delayed data · Not investment advice', SNAPSHOT_W - PAD, 1308)
   ctx.textAlign = 'left'
