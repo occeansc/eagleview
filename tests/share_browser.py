@@ -185,6 +185,177 @@ try:
             assert not errors, errors
             context.close()
             print(('mobile' if mobile else 'desktop') + ': sector PNG light/dark, all eight periods, focus/inert, nested asset Escape, scroll and session teardown passed')
+        # Individual Market Pulse: real six-card component, sheet and canvas.
+        pulse_names = ['S&P 500', 'Nasdaq', 'Dow', 'Intl Dev', 'BTC', 'DXY']
+        pulse_symbols = ['^GSPC', '^IXIC', '^DJI', 'EFA', 'BTC-USD', 'DX-Y.NYB']
+        pulse_slugs = ['gspc', 'ixic', 'dji', 'efa', 'btc-usd', 'dx-y.nyb']
+        pulse_prices = ['6,123.45', '20,123.40', '44,123.00', '$98.10', '$102,345.67', '103.45']
+        instrumentation = """
+          window.activeBlobs=new Set();window.canvasTexts=[];
+          const create=URL.createObjectURL.bind(URL), revoke=URL.revokeObjectURL.bind(URL);
+          URL.createObjectURL=b=>{const u=create(b);activeBlobs.add(u);return u};
+          URL.revokeObjectURL=u=>{activeBlobs.delete(u);revoke(u)};
+          const context=HTMLCanvasElement.prototype.getContext;
+          HTMLCanvasElement.prototype.getContext=function(...args){const c=context.apply(this,args);if(c&&!c.recorded){c.recorded=true;const text=[];window.canvasTexts.push(text);const fill=c.fillText.bind(c);c.fillText=(s,...a)=>{text.push(s);fill(s,...a)}}return c};
+          const blob=HTMLCanvasElement.prototype.toBlob;
+          HTMLCanvasElement.prototype.toBlob=function(cb,...a){blob.call(this,b=>setTimeout(()=>cb(b),window.renderDelay||0),...a)};
+        """
+        for mobile in [False, True]:
+            context = browser.new_context(viewport={'width': 375 if mobile else 1280, 'height': 812 if mobile else 1000}, accept_downloads=True)
+            context.add_init_script(instrumentation)
+            page = context.new_page()
+            errors, requests = [], []
+            page.on('pageerror', lambda err: errors.append(str(err)))
+            page.on('request', lambda request: requests.append(request.url))
+            page.goto(origin + '/?pulse')
+            cards = page.locator('.bench-tile')
+            assert cards.count() == 6
+            original = cards.all_text_contents()
+            assert [card.split('Share ')[-1] for card in cards.evaluate_all('(els)=>els.map(el=>el.getAttribute("aria-label"))')] == [n+' market pulse snapshot' for n in pulse_names]
+            if mobile:
+                boxes = [box for i in range(6) if (box := cards.nth(i).bounding_box()) is not None]
+                assert len(boxes) == 6
+                assert boxes[0]['y'] == boxes[1]['y'] < boxes[2]['y'] == boxes[3]['y'] < boxes[4]['y'] == boxes[5]['y']
+            for i, name in enumerate(pulse_names):
+                trigger = page.get_by_role('button', name='Share '+name+' market pulse snapshot', exact=True)
+                trigger.focus()
+                page.keyboard.press('Enter' if i % 2 == 0 else 'Space')
+                sheet = page.get_by_role('dialog', name='Share '+name+' market pulse snapshot', exact=True)
+                sheet.wait_for()
+                assert page.get_by_role('dialog').count() == 1
+                assert page.locator('#root').evaluate('(el)=>el.inert')
+                assert page.evaluate("document.body.style.position==='fixed'")
+                page.wait_for_function("!!document.querySelector('[role=dialog] img') && [...document.querySelectorAll('[role=dialog] button')].some(b=>b.textContent.includes('Download')&&!b.disabled)")
+                assert sheet.evaluate('(el)=>el.contains(document.activeElement)')
+                buttons = sheet.get_by_role('button')
+                buttons.last.focus(); page.keyboard.press('Tab')
+                assert sheet.get_by_role('button', name='Close', exact=True).evaluate('(el)=>el===document.activeElement')
+                for theme in ['light', 'dark']:
+                    texts = page.evaluate('window.canvasTexts.at(-1)')
+                    assert name in texts and pulse_symbols[i] in texts and pulse_prices[i] in texts
+                    for symbol in pulse_symbols:
+                        if symbol != pulse_symbols[i]: assert symbol not in texts
+                    assert ('Data timestamp unavailable' in texts) == (i == 5)
+                    with page.expect_download() as dl:
+                        sheet.get_by_role('button', name='Download image').click()
+                    assert dl.value.suggested_filename == 'eagleview-market-pulse-'+pulse_slugs[i]+'-3M.png'
+                    dl.value.save_as(out / ('pulse-'+('mobile-' if mobile else 'desktop-')+pulse_slugs[i]+'-'+theme+'.png'))
+                    if mobile and i == 0:
+                        page.screenshot(path=str(out / ('pulse-mobile-sheet-'+theme+'.png')))
+                    if theme == 'light':
+                        sheet.get_by_role('button', name='Toggle snapshot theme').click()
+                        page.wait_for_function("[...document.querySelectorAll('[role=dialog] button')].some(b=>b.textContent.includes('Download')&&!b.disabled)")
+                for period in ['1D','1W','1M','3M','6M','YTD','1Y','5Y']:
+                    sheet.get_by_role('button', name=period, exact=True).click()
+                    page.wait_for_function("[...document.querySelectorAll('[role=dialog] button')].some(b=>b.textContent.includes('Download')&&!b.disabled)")
+                    assert pulse_prices[i] in page.evaluate('window.canvasTexts.at(-1)')
+                    assert cards.all_text_contents() == original
+                # Render races must hide old previews and disable old exports.
+                page.evaluate('window.renderDelay=250')
+                sheet.get_by_role('button', name='1D', exact=True).click()
+                assert sheet.get_by_role('button', name='Download image').is_disabled()
+                assert sheet.locator('img').count() == 0
+                sheet.get_by_role('button', name='1W', exact=True).click()
+                sheet.get_by_role('button', name='YTD', exact=True).click()
+                page.wait_for_function("[...document.querySelectorAll('[role=dialog] button')].some(b=>b.textContent.includes('Download')&&!b.disabled)")
+                with page.expect_download() as dl:
+                    sheet.get_by_role('button', name='Download image').click()
+                assert dl.value.suggested_filename.endswith('-YTD.png')
+                page.evaluate('window.renderDelay=0')
+                page.keyboard.press('Escape')
+                sheet.wait_for(state='detached')
+                page.wait_for_function('(label)=>document.activeElement?.getAttribute("aria-label")===label', arg='Share '+name+' market pulse snapshot')
+                assert page.locator('[inert]').count() == 0
+                assert page.evaluate("document.body.style.position==='' && document.body.style.overflow==='' && activeBlobs.size===0")
+                assert cards.all_text_contents() == original
+            # Full session teardown during a pending render releases locks/URLs.
+            cards.first.click()
+            page.get_by_role('dialog').wait_for()
+            page.evaluate('window.renderDelay=350')
+            page.get_by_role('button', name='1D', exact=True).click()
+            page.evaluate('window.endSession()')
+            page.get_by_text('Parent closed', exact=True).wait_for()
+            page.wait_for_timeout(450)
+            assert page.get_by_role('dialog').count() == 0 and page.locator('[inert]').count() == 0
+            assert page.evaluate("document.body.style.position==='' && document.body.style.overflow==='' && activeBlobs.size===0")
+            assert not [u for u in requests if '/api/' in u], requests
+            assert not errors, errors
+            context.close()
+            print(('mobile' if mobile else 'desktop')+': all six independent Pulse exports in both themes; keyboard, eight periods, units, invariant dashboard, races, focus/scroll/URL/session cleanup passed')
+        context = browser.new_context(viewport={'width':375,'height':812}, accept_downloads=True)
+        context.add_init_script(instrumentation)
+        page = context.new_page()
+        page.goto(origin+'/?pulse-dark')
+        page.locator('.bench-tile').first.click()
+        sheet=page.get_by_role('dialog')
+        sheet.wait_for()
+        page.wait_for_function("!!document.querySelector('[role=dialog] img')")
+        assert (sheet.get_by_role('button',name='Toggle snapshot theme').text_content() or '').strip()=='Dark'
+        page.screenshot(path=str(out/'pulse-mobile-dark-app-sheet.png'))
+        page.evaluate("Object.defineProperty(navigator,'clipboard',{value:{write:async()=>{throw Error('Permission denied')}}})")
+        with page.expect_download() as dl: sheet.get_by_role('button',name='Copy image').click()
+        assert dl.value.suggested_filename=='eagleview-market-pulse-gspc-3M.png'
+        page.wait_for_function("[...document.querySelectorAll('[role=dialog] button')].some(b=>b.textContent.includes('Download')&&!b.disabled)")
+        # Input refresh, same instrument and period: no export of prior data.
+        page.evaluate("window.renderDelay=250;window.updatePulse(window.pulseFixture.map(row=>({...row,price:null,quarter_pct:Infinity,updated_at:null})))")
+        assert sheet.get_by_role('button',name='Download image').is_disabled()
+        assert sheet.locator('img').count()==0
+        page.wait_for_function("!!document.querySelector('[role=dialog] img')")
+        texts=page.evaluate('window.canvasTexts.at(-1)')
+        assert 'N/A' in texts and 'Data timestamp unavailable' in texts and '6,123.45' not in texts
+        with page.expect_download() as dl: sheet.get_by_role('button',name='Download image').click()
+        dl.value.save_as(out/'pulse-missing.png')
+        # A canvas failure must disable export, and a later valid render recovers.
+        page.evaluate("window.savedContext=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=()=>null")
+        sheet.get_by_role('button',name='1D',exact=True).click()
+        page.get_by_role('alert').wait_for()
+        assert sheet.get_by_role('button',name='Download image').is_disabled()
+        page.evaluate('HTMLCanvasElement.prototype.getContext=window.savedContext;window.renderDelay=0')
+        sheet.get_by_role('button',name='1W',exact=True).click()
+        page.wait_for_function("!!document.querySelector('[role=dialog] img')")
+        assert sheet.get_by_role('button',name='Download image').is_enabled()
+        sheet.get_by_role('button',name='Close',exact=True).click()
+        sheet.wait_for(state='detached')
+        assert page.evaluate("activeBlobs.size===0 && document.body.style.position==='' && !document.querySelector('[inert]')")
+        context.close()
+        print('Pulse dark app theme, same-instrument input refresh, missing data, canvas failure/recovery passed')
+        # Native cancel, busy operation and auth unmount on shared stored sheet.
+        context = browser.new_context(accept_downloads=True)
+        context.add_init_script(instrumentation + "Object.defineProperty(navigator,'canShare',{value:()=>true});Object.defineProperty(navigator,'share',{configurable:true,value:()=>new Promise((resolve,reject)=>{window.rejectShare=reject})});")
+        page = context.new_page()
+        downloads=[]
+        page.on('download', lambda value: downloads.append(value))
+        page.goto(origin+'/?pulse')
+        page.locator('.bench-tile').first.click()
+        share=page.get_by_role('button',name='Share',exact=True)
+        share.wait_for()
+        page.wait_for_function("[...document.querySelectorAll('[role=dialog] button')].some(b=>b.textContent.trim()==='Share'&&!b.disabled)")
+        share.click()
+        assert share.is_disabled()
+        assert page.get_by_role('button',name='1D',exact=True).is_disabled()
+        page.evaluate("window.rejectShare(new DOMException('Cancelled','AbortError'))")
+        page.wait_for_function("[...document.querySelectorAll('[role=dialog] button')].some(b=>b.textContent.trim()==='Share'&&!b.disabled)")
+        assert not downloads
+        page.evaluate("Object.defineProperty(navigator,'share',{value:async()=>{throw Error('Unavailable')},configurable:true})")
+        with page.expect_download() as dl: share.click()
+        assert dl.value.suggested_filename=='eagleview-market-pulse-gspc-3M.png'
+        page.wait_for_function("[...document.querySelectorAll('[role=dialog] button')].some(b=>b.textContent.trim()==='Share'&&!b.disabled)")
+        page.evaluate("Object.defineProperty(navigator,'share',{value:()=>new Promise((resolve,reject)=>{window.rejectShare=reject})})")
+        share.click()
+        page.evaluate("window.updatePulse(window.pulseFixture.map(row=>({...row,quarter_pct:123})))")
+        page.wait_for_function("!!document.querySelector('[role=dialog] img')")
+        page.evaluate("window.rejectShare(Error('Unavailable after input refresh'))")
+        page.wait_for_function("[...document.querySelectorAll('[role=dialog] button')].some(b=>b.textContent.trim()==='Share'&&!b.disabled)")
+        assert len(downloads)==1, 'Input refresh must not download stale action content'
+        share.click()
+        page.evaluate('window.endSession()')
+        page.get_by_text('Parent closed',exact=True).wait_for()
+        page.evaluate("window.rejectShare(Error('Unavailable after logout'))")
+        page.wait_for_timeout(100)
+        assert len(downloads)==1
+        assert page.evaluate("activeBlobs.size===0 && document.body.style.position==='' && !document.querySelector('[inert]')")
+        context.close()
+        print('Pulse native cancel/busy/fallback and post-unmount action isolation passed')
         browser.close()
         print('Mock native cancellation, share/copy rejection download fallbacks, canvas failure recovery passed')
 finally:

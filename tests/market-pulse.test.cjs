@@ -18,7 +18,7 @@ function load(relative) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   })
   const module = { exports: {} }
-  const localRequire = name => name === '@/lib/types' ? load('lib/types.ts')
+  const localRequire = name => name === 'next/dynamic' ? () => () => null : name === '@/lib/types' ? load('lib/types.ts')
     : name === './Icons' ? load('components/Icons.tsx') : require(name)
   new Function('require', 'module', 'exports', outputText)(localRequire, module, module.exports)
   cache.set(filename, module.exports)
@@ -37,7 +37,7 @@ const render = (benchmarks = fixtures, period = '1M') => renderToStaticMarkup(Re
 
 test('locks user-requested order across shuffled database rows without mutating input', () => {
   const expected = ['S&amp;P 500', 'Nasdaq', 'Dow', 'Intl Dev', 'BTC', 'DXY']
-  const labels = html => [...html.matchAll(/>(S&amp;P 500|Nasdaq|Dow|Intl Dev|BTC|DXY)<\/p>/g)].map(m => m[1])
+  const labels = html => [...html.matchAll(/>(S&amp;P 500|Nasdaq|Dow|Intl Dev|BTC|DXY)<\/span>/g)].map(m => m[1])
   for (const data of [[...fixtures].reverse(), [fixtures[5], ...fixtures.slice(0, 5)], fixtures]) {
     const before = data.map(row => row.ticker)
     assert.deepEqual(labels(render(data)), expected)
@@ -49,7 +49,7 @@ test('locks user-requested order across shuffled database rows without mutating 
 
 test('renders the original four and DXY/BTC as six unchanged-style tiles', () => {
   const html = render()
-  for (const label of ['S&amp;P 500', 'Nasdaq', 'Dow', 'Intl Dev', 'DXY', 'BTC']) assert.ok(html.includes(`>${label}</p>`), label)
+  for (const label of ['S&amp;P 500', 'Nasdaq', 'Dow', 'Intl Dev', 'DXY', 'BTC']) assert.ok(html.includes(`>${label}</span>`), label)
   assert.equal((html.match(/class="bench-tile /g) || []).length, 6)
   assert.match(html, /grid-cols-2 sm:grid-cols-3 lg:grid-cols-6/)
   assert.match(html, /rounded-\[20px\]/)
@@ -68,7 +68,7 @@ test('null stays a dash, zero stays +0.00%, negatives retain their sign', () => 
   data[4].month_pct = 0
   data[5].month_pct = -2.5
   const html = render(data)
-  assert.equal((html.match(/>—<\/p>/g) || []).length, 4)
+  assert.equal((html.match(/>—<\/span>/g) || []).length, 4)
   assert.match(html, /\+0\.00%/)
   assert.match(html, /-2\.50%/)
   assert.doesNotMatch(html, /NaN|undefined/)
@@ -78,7 +78,7 @@ test('empty and pre-migration four-row datasets remain supported', () => {
   assert.equal((render(fixtures.slice(0, 4)).match(/class="bench-tile /g) || []).length, 4)
 })
 
-const priceLabels = html => [...html.matchAll(/<p class="[^"]*text-\[8px\][^"]*">([^<]*)<\/p>/g)].map(match => match[1])
+const priceLabels = html => [...html.matchAll(/<span class="[^"]*text-\[8px\][^"]*">([^<]*)<\/span>/g)].map(match => match[1])
 test('latest prices use two decimals and grouping, with dollars only for EFA/BTC', () => {
   const html = render()
   assert.deepEqual(priceLabels(html), ['6,123.46', '20,123.40', '44,123.00', '$98.10', '$102,345.68', '103.46'])
@@ -92,4 +92,18 @@ test('null, missing, nonfinite and nonpositive prices display dashes, never inve
   const data = fixtures.map((row, i) => ({ ...row, price: [null, undefined, NaN, Infinity, 0, -1][i] }))
   assert.deepEqual(priceLabels(render(data)), Array(6).fill('—'))
   assert.doesNotMatch(render(data), /NaN|undefined|Infinity|\$0\.00/)
+})
+
+test('whole cards are six semantic named dialog buttons with no extra share-icon controls', () => {
+  const html=render()
+  assert.equal((html.match(/<button /g)||[]).length,6)
+  assert.equal((html.match(/aria-haspopup="dialog"/g)||[]).length,6)
+  for(const name of ['S&amp;P 500','Nasdaq','Dow','Intl Dev','BTC','DXY']) assert.ok(html.includes(`aria-label="Share ${name} market pulse snapshot"`))
+  assert.match(html,/focus-visible:ring-2/)
+})
+test('nonfinite and overflow dashboard returns do not render invalid numbers', () => {
+  const data=fixtures.map((row,i)=>({...row,month_pct:[undefined,NaN,Infinity,-Infinity,Number.MAX_VALUE*2,null][i]}))
+  const html=render(data)
+  assert.equal((html.match(/>—<\/span>/g)||[]).length,6)
+  assert.doesNotMatch(html,/NaN|Infinity|undefined/)
 })

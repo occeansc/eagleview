@@ -96,9 +96,10 @@ function panel(ctx: Ctx, p: Palette, x: number, y: number, w: number, h: number,
   ctx.lineWidth = 2; ctx.strokeStyle = p.panelBorder; ctx.stroke()
 }
 
-function drawBars(
+export function drawBars(
   ctx: Ctx, p: Palette, accent: string,
   items: SectorSnapshotInput['returns'], box: { x: number; y: number; w: number; h: number },
+  exact = false,
 ) {
   panel(ctx, p, box.x, box.y, box.w, box.h, 28)
 
@@ -158,8 +159,10 @@ function drawBars(
       ctx.fillStyle = sel ? c : p.muted
       setFont(ctx, 22, 800)
       ctx.textAlign = 'center'
-      const txt = fmtPct(it.value)
-      ctx.fillText(txt, cx, up ? top - 14 : zero + hgt + 30)
+      const txt = exact ? fmtSigned(it.value, 2, '%') : fmtPct(it.value)
+      const labelY = up ? top - 14 : zero + hgt + 30
+      if (exact) ctx.fillText(txt, cx, labelY, colW - 8)
+      else ctx.fillText(txt, cx, labelY)
     }
 
     // period label

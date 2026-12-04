@@ -6,7 +6,7 @@ const ts = require('typescript')
 const root = path.resolve(__dirname, '..')
 const out = path.resolve(process.argv[2])
 fs.mkdirSync(out, { recursive: true })
-const sources = ['components/HoldingsModal.tsx', 'components/SectorShareSheet.tsx', 'lib/sectorSnapshot.ts', 'lib/modalScroll.ts', 'components/TickerModal.tsx', 'components/ShareSheet.tsx', 'components/TickerKeyStats.tsx', 'components/ThemeProvider.tsx', 'components/Icons.tsx', 'lib/watchlist.ts', 'lib/history.ts', 'lib/shareSnapshot.ts', 'lib/types.ts', 'lib/ticker-stats.ts']
+const sources = ['components/BenchmarkBar.tsx', 'components/BenchmarkShareSheet.tsx', 'components/StoredShareSheet.tsx', 'lib/benchmarkSnapshot.ts', 'components/HoldingsModal.tsx', 'components/SectorShareSheet.tsx', 'lib/sectorSnapshot.ts', 'lib/modalScroll.ts', 'components/TickerModal.tsx', 'components/ShareSheet.tsx', 'components/TickerKeyStats.tsx', 'components/ThemeProvider.tsx', 'components/Icons.tsx', 'lib/watchlist.ts', 'lib/history.ts', 'lib/shareSnapshot.ts', 'lib/types.ts', 'lib/ticker-stats.ts']
 let bundle = 'const factories = {}, cache = {};\n'
 for (const file of sources) {
   const code = ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), { fileName: file, compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText
@@ -33,8 +33,10 @@ function req(name, from='') {
 window.renderSnapshot = req('lib/shareSnapshot.ts').renderSnapshot;
 const holding = {id:1,sector_id:1,ticker:'AAPL',company_name:'Apple Inc. · Browser fixture',price:100,day_pct:1,week_pct:2,month_pct:3,quarter_pct:4,half_year_pct:5,ytd_pct:6,year_pct:7,five_year_pct:8};
 const sector={...holding,name:'Technology',stock_count:3,updated_at:'2026-07-22T14:35:00Z',quarter_pct:24.62,half_year_pct:null,five_year_pct:812.4,quarter_rank:2,quarter_rank_change:5,prev_quarter_pct:22.82,breadth_3m:67};
+const pulse=['DX-Y.NYB','BTC-USD','EFA','^DJI','^IXIC','^GSPC'].map((ticker,i)=>({...holding,ticker,name:ticker,price:[103.45,102345.67,98.10,44123,20123.4,6123.45][i],updated_at: i===0?null:'2026-07-22T14:35:00Z',day_pct:1+i,week_pct:-2-i,half_year_pct:null,five_year_pct:812.4+i}));
 window.endSession=()=>{};
-function App(){const [open,setOpen]=React.useState(true); window.endSession=()=>setOpen(false); return React.createElement(req('components/ThemeProvider.tsx').ThemeProvider,null,open?location.search.includes('sector')?React.createElement(req('components/HoldingsModal.tsx').default,{sector,period:'3M',benchmarks:[{...holding,ticker:'^GSPC',quarter_pct:10.32}],onClose:()=>setOpen(false)}):React.createElement(req('components/TickerModal.tsx').default,{holding,sectorName:'Technology',onClose:()=>setOpen(false)}):React.createElement('p',null,'Parent closed'))}
+function App(){const [open,setOpen]=React.useState(true); const [pulseRows,setPulseRows]=React.useState(pulse); window.updatePulse=rows=>ReactDOM.flushSync(()=>setPulseRows(rows)); window.pulseFixture=pulse; window.endSession=()=>setOpen(false); return React.createElement(req('components/ThemeProvider.tsx').ThemeProvider,null,open?location.search.includes('pulse')?React.createElement(req('components/BenchmarkBar.tsx').default,{benchmarks:pulseRows,period:'3M'}):location.search.includes('sector')?React.createElement(req('components/HoldingsModal.tsx').default,{sector,period:'3M',benchmarks:[{...holding,ticker:'^GSPC',quarter_pct:10.32}],onClose:()=>setOpen(false)}):React.createElement(req('components/TickerModal.tsx').default,{holding,sectorName:'Technology',onClose:()=>setOpen(false)}):React.createElement('p',null,'Parent closed'))}
+if(location.search.includes('dark')) document.documentElement.classList.add('dark');
 ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
 `
 fs.writeFileSync(path.join(out, 'bundle.js'), bundle)
