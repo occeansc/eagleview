@@ -1,7 +1,7 @@
 import type { Benchmark, Period } from './types'
 import { getPeriodValue, PERIOD_LABELS } from './types'
-import { SECTOR_PERIODS, drawBars } from './sectorSnapshot'
-import { SNAPSHOT_W, SNAPSHOT_H, DARK, LIGHT, drawBackground, drawEagle, setFont, fitSize, ellipsize, fmtSigned, tracked, rr } from './shareSnapshot'
+import { SECTOR_PERIODS, drawBars, drawCardHeader } from './sectorSnapshot'
+import { SNAPSHOT_W, SNAPSHOT_H, DARK, LIGHT, drawBackground, setFont, fitSize, ellipsize, fmtSigned, rr, formatEasternStamp } from './shareSnapshot'
 import type { SnapshotTheme } from './shareSnapshot'
 
 export const BENCHMARK_META: Record<string, { name: string; unit: string; dollars: boolean }> = {
@@ -44,36 +44,33 @@ export function renderBenchmarkSnapshot(input: ReturnType<typeof buildBenchmarkS
   const accent = v === null || v === 0 ? p.flat : v > 0 ? p.up : p.down
   const pad = 72, width = SNAPSHOT_W - pad * 2
   drawBackground(ctx, p, accent)
-  drawEagle(ctx, pad, 78, 46, p.text)
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'
-  setFont(ctx, 23, 800); ctx.fillStyle = p.muted
-  tracked(ctx, 'MARKET PULSE', pad, 210, 4)
-  setFont(ctx, fitSize(ctx, input.name, width, 80, 34, 800), 800)
-  ctx.fillStyle = p.text; ctx.fillText(ellipsize(ctx, input.name, width), pad, 318)
-  setFont(ctx, 25, 600); ctx.fillStyle = p.muted
-  ctx.fillText(input.ticker, pad, 366)
+  drawCardHeader(ctx, p, accent, 'MARKET PULSE', pad)
+
+  setFont(ctx, fitSize(ctx, input.name, width, 66, 34, 800), 800)
+  ctx.fillStyle = p.text; ctx.fillText(ellipsize(ctx, input.name, width), pad, 214)
 
   const headline = v === null ? 'N/A' : fmtSigned(v, 2, '%')
-  setFont(ctx, fitSize(ctx, headline, width, 142, 44, 800), 800)
-  ctx.fillStyle = accent; ctx.fillText(headline, pad, 524, width)
+  const hs = fitSize(ctx, headline, width, 112, 44, 800)
+  setFont(ctx, hs, 800)
+  const hy = 244 + Math.round(hs * 0.74)
+  ctx.fillStyle = accent; ctx.fillText(headline, pad, hy, width)
   setFont(ctx, 28, 600); ctx.fillStyle = p.muted
-  ctx.fillText(`${input.periodName} return`, pad, 580)
+  ctx.fillText(`${input.periodName} return`, pad, hy + 48)
 
-  rr(ctx, pad, 634, width, 138, 26)
+  // Level / price tile
+  const tileY = 424, tileH = 120
+  rr(ctx, pad, tileY, width, tileH, 22)
   ctx.fillStyle = p.panel; ctx.fill(); ctx.strokeStyle = p.panelBorder; ctx.lineWidth = 2; ctx.stroke()
   setFont(ctx, 21, 600); ctx.fillStyle = p.muted
-  ctx.fillText(input.unit, pad + 28, 680)
-  setFont(ctx, fitSize(ctx, input.price, width - 56, 46, 22, 800, true), 800, true)
-  ctx.fillStyle = p.text; ctx.fillText(input.price, pad + 28, 738, width - 56)
+  ctx.fillText(input.unit, pad + 28, tileY + 44)
+  setFont(ctx, fitSize(ctx, input.price, width - 56, 46, 22, 800), 800)
+  ctx.fillStyle = p.text; ctx.fillText(input.price, pad + 28, tileY + 98, width - 56)
 
-  drawBars(ctx, p, accent, input.returns, { x: pad, y: 810, w: width, h: 380 }, true)
+  drawBars(ctx, p, accent, input.returns, { x: pad, y: 568, w: width, h: 664 }, true)
   ctx.fillStyle = p.line; ctx.fillRect(pad, 1262, width, 2)
-  const stamp = input.asOf
-  const asOf = stamp && Number.isFinite(stamp.getTime())
-    ? `${new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(stamp)} at ${new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(stamp)}`
-    : 'Data timestamp unavailable'
   setFont(ctx, 19, 500); ctx.fillStyle = p.faint
-  ctx.fillText(ellipsize(ctx, asOf, 500), pad, 1308)
+  ctx.fillText(ellipsize(ctx, formatEasternStamp(input.asOf) ?? 'Data timestamp unavailable', 500), pad, 1308)
   ctx.textAlign = 'right'; ctx.fillText('Delayed data · Not investment advice', SNAPSHOT_W - pad, 1308)
   return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not create image')), 'image/png'))
 }

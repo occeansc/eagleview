@@ -93,7 +93,7 @@ test('duplicates, zero, small populations, nonfinite operands and arithmetic ove
   assert.equal(buildSectorSnapshotData({ ...sector, quarter_pct: Number.MAX_VALUE }, [], [{ ticker: '^GSPC', quarter_pct: -Number.MAX_VALUE }], '3M').alpha, null)
 })
 
-test('actual renderer preserves sync time or explicit unavailable, disclosed scaling and clean footer', async () => {
+test('actual renderer preserves sync time or explicit unavailable and clean footer', async () => {
   const text = []
   const ctx = new Proxy({}, { get: (_, k) => {
     if (k === 'measureText') return s => ({ width: s.length * 10 })
@@ -107,12 +107,20 @@ test('actual renderer preserves sync time or explicit unavailable, disclosed sca
   try {
     await renderSectorSnapshot({ ...data, name: 'Fixture', assetCount: 6, theme: 'dark', asOf: null })
     assert.ok(text.includes('Data timestamp unavailable'))
-    assert.ok(text.includes('bar height scaled'))
+    assert.ok(!text.includes('bar height scaled'))
     assert.ok(text.includes('Delayed data · Not investment advice'))
     assert.ok(!text.some(s => /Synced|EAGLEVIEW|Yahoo|Stored dashboard|https?:/.test(s)))
     text.length = 0
     const stamp = new Date('2026-07-22T14:35:00Z')
     await renderSectorSnapshot({ ...data, name: 'Fixture', assetCount: 6, theme: 'light', asOf: stamp })
     assert.ok(text.some(s => s.startsWith('Jul 22, 2026 at ')))
+    for (const period of ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', '5Y']) {
+      text.length = 0
+      const selected = buildSectorSnapshotData(sector, holdings, benchmarks, period)
+      await renderSectorSnapshot({ ...selected, name: 'Fixture', theme: 'light', asOf: stamp })
+      assert.ok(text.includes(`${selected.periodName} average return`))
+      if (period === '1D') assert.ok(text.includes('1 Day average return'))
+      assert.ok(!text.some(s => /Rank|Mom |assets|RETURN BY PERIOD|bar height scaled/.test(s)))
+    }
   } finally { delete global.document; delete global.Path2D }
 })

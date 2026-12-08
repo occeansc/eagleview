@@ -133,8 +133,24 @@ function fmtMoneyAbs(v: number): string {
   return formatPrice(Math.abs(v))
 }
 
-function fmtDate(ts: number, range: HistoryRange, tz: string | null, long = false): string {
-  const opts: Intl.DateTimeFormatOptions = { timeZone: tz ?? 'America/New_York' }
+/** Every share card shows time in US Eastern, whatever the viewer's or the
+ *  exchange's zone (reads "EST" in winter and "EDT" in summer). */
+export const SHARE_TIME_ZONE = 'America/New_York'
+
+export function formatEasternDate(d: Date): string {
+  return new Intl.DateTimeFormat('en-US', { timeZone: SHARE_TIME_ZONE, month: 'short', day: 'numeric', year: 'numeric' }).format(d)
+}
+
+/** "Dec 7, 2026 at 10:18 PM EST", or null when there is no valid timestamp. */
+export function formatEasternStamp(d: Date | null | undefined): string | null {
+  if (!d || !Number.isFinite(d.getTime())) return null
+  return `${formatEasternDate(d)} at ${new Intl.DateTimeFormat('en-US', {
+    timeZone: SHARE_TIME_ZONE, hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+  }).format(d)}`
+}
+
+function fmtDate(ts: number, range: HistoryRange, long = false): string {
+  const opts: Intl.DateTimeFormatOptions = { timeZone: SHARE_TIME_ZONE }
   const d = new Date(ts * 1000)
   try {
     if (range === '1D')
@@ -285,13 +301,12 @@ function drawChart(
   ctx.lineWidth = 4; ctx.strokeStyle = p.bgBottom; ctx.stroke()
 
   // X-axis dates (outside the panel, below)
-  const tz = h.timezone
   ctx.fillStyle = p.faint
   setFont(ctx, 24, 600)
   const ay = box.y + box.h + 42
-  ctx.textAlign = 'left';   ctx.fillText(fmtDate(t0, h.range, tz, true), box.x + 6, ay)
-  ctx.textAlign = 'center'; ctx.fillText(fmtDate(pts[Math.floor(pts.length / 2)][0], h.range, tz), box.x + box.w / 2, ay)
-  ctx.textAlign = 'right';  ctx.fillText(fmtDate(t1, h.range, tz, true), box.x + box.w - 6, ay)
+  ctx.textAlign = 'left';   ctx.fillText(fmtDate(t0, h.range, true), box.x + 6, ay)
+  ctx.textAlign = 'center'; ctx.fillText(fmtDate(pts[Math.floor(pts.length / 2)][0], h.range), box.x + box.w / 2, ay)
+  ctx.textAlign = 'right';  ctx.fillText(fmtDate(t1, h.range, true), box.x + box.w - 6, ay)
   ctx.textAlign = 'left'
 }
 
@@ -320,7 +335,7 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
   setFont(ctx, 26, 600)
   ctx.textAlign = 'right'
   ctx.fillText(
-    new Intl.DateTimeFormat('en-US', { timeZone: input.history?.timezone ?? 'UTC', month: 'short', day: 'numeric', year: 'numeric' }).format(input.history ? new Date(input.history.points[input.history.points.length - 1][0] * 1000) : input.date),
+    input.history?.points.length ? formatEasternDate(new Date(input.history.points[input.history.points.length - 1][0] * 1000)) : 'Timestamp unavailable',
     SNAPSHOT_W - PAD, 112,
   )
   ctx.textAlign = 'left'
@@ -391,12 +406,7 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
 
   // Preserve the provider bar timestamp for the understated footer.
   const stamp = input.history ? new Date(input.history.points[input.history.points.length - 1][0] * 1000) : null
-  const zone = input.history?.timezone ?? 'UTC'
-  const asOf = stamp ? `${new Intl.DateTimeFormat('en-US', {
-    timeZone: zone, month: 'short', day: 'numeric', year: 'numeric',
-  }).format(stamp)} at ${new Intl.DateTimeFormat('en-US', {
-    timeZone: zone, hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
-  }).format(stamp)}` : null
+  const asOf = formatEasternStamp(stamp)
 
   // ── Performance tiles ────────────────────────────────────────────────────
   const n = input.perf.length || 1

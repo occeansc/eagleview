@@ -68,9 +68,9 @@ test('real benchmark renderer paints only selected instrument, honest timestamp 
       const data=build({...fixture,ticker},period)
       await render({...data,theme})
       assert.equal(canvas.width,1080);assert.equal(canvas.height,1350)
-      assert.ok(text.includes(meta[ticker].name));assert.ok(text.includes(ticker));assert.ok(text.includes(data.price))
+      assert.ok(text.includes(meta[ticker].name));assert.ok(!text.includes(ticker));assert.ok(text.includes(data.price))
       assert.ok(text.some(t=>t.startsWith('Jul 22, 2026 at ')))
-      assert.ok(text.includes('bar height scaled'));assert.ok(text.includes('Delayed data · Not investment advice'))
+      assert.ok(!text.includes('bar height scaled'));assert.ok(text.includes('Delayed data · Not investment advice'))
       assert.ok(!text.some(t=>/Rank|BREADTH|LEADERS|LAGGARDS|Yahoo|https?:|USD/.test(t)&&t!==meta[ticker].unit&&t!==ticker))
       for(const other of Object.keys(meta).filter(t=>t!==ticker)) assert.ok(!text.includes(other))
     }

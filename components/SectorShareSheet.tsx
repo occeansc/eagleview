@@ -21,7 +21,7 @@ export default function SectorShareSheet({ sector, holdings, benchmarks, ...prop
   const renderImage = useCallback((period: Period, theme: SnapshotTheme) => {
     const stamp = sector.updated_at ? new Date(sector.updated_at) : null
     return renderSectorSnapshot({
-      name: sector.name, assetCount: sector.stock_count ?? (holdings.length || null),
+      name: sector.name,
       ...buildSectorSnapshotData(sector, holdings, benchmarks, period), theme,
       asOf: stamp && Number.isFinite(stamp.getTime()) ? stamp : null,
     })

@@ -232,7 +232,8 @@ try:
                 assert sheet.get_by_role('button', name='Close', exact=True).evaluate('(el)=>el===document.activeElement')
                 for theme in ['light', 'dark']:
                     texts = page.evaluate('window.canvasTexts.at(-1)')
-                    assert name in texts and pulse_symbols[i] in texts and pulse_prices[i] in texts
+                    assert name in texts and pulse_prices[i] in texts
+                    assert pulse_symbols[i] not in texts
                     for symbol in pulse_symbols:
                         if symbol != pulse_symbols[i]: assert symbol not in texts
                     assert ('Data timestamp unavailable' in texts) == (i == 5)
@@ -356,6 +357,24 @@ try:
         assert page.evaluate("activeBlobs.size===0 && document.body.style.position==='' && !document.querySelector('[inert]')")
         context.close()
         print('Pulse native cancel/busy/fallback and post-unmount action isolation passed')
+        # Exercise the real canvas methods with extreme signed data and long names.
+        context = browser.new_context()
+        page = context.new_page()
+        page.goto(origin + '/?pulse')
+        for missing in [False, True]:
+            for theme in ['light', 'dark']:
+                images = page.evaluate('''async ({missing,theme})=>{
+                    const s=req('lib/sectorSnapshot.ts'), b=req('lib/benchmarkSnapshot.ts');
+                    const values=missing?Array(8).fill(null):[125.25,-345.67,0.01,-0.02,null,1234567.89,-98765.43,9999999.99];
+                    const returns=s.SECTOR_PERIODS.map((label,i)=>({label,value:values[i],selected:i===7}));
+                    const data={name:'Very long sector name with multiple investment categories',periodLabel:'5Y',periodName:'5 Years',returns,value:values[7],rank:null,rankChange:null,momentum:null,breadth:null,up:0,down:0,alpha:null,leaders:[],laggards:[],theme,asOf:null};
+                    const blobs=[await s.renderSectorSnapshot(data),await b.renderBenchmarkSnapshot({...data,ticker:'BTC-USD',unit:'Bitcoin price · USD',price:'$102,345.67'})];
+                    return await Promise.all(blobs.map(blob=>new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.readAsDataURL(blob)})));
+                }''', {'missing': missing, 'theme': theme})
+                for kind, image in zip(['sector', 'pulse'], images):
+                    (out / f'{kind}-{"missing" if missing else "extreme"}-{theme}.png').write_bytes(base64.b64decode(image))
+        context.close()
+        print('Real canvas extreme signed/long-label/large-5Y and all-missing exports generated in both themes')
         browser.close()
         print('Mock native cancellation, share/copy rejection download fallbacks, canvas failure recovery passed')
 finally:
