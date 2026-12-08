@@ -128,9 +128,11 @@ export function fmtSigned(v: number, digits: number, suffix = ''): string {
   return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(digits)}${suffix}`
 }
 
-function fmtMoneyAbs(v: number): string {
-  // Reuse the app's price formatter for magnitude, sign handled by caller.
-  return formatPrice(Math.abs(v))
+/** Dollar change at the asset's own price precision ($41.72 → +$0.72, not +$0.7215). */
+function fmtMoneyChange(v: number, price: number): string {
+  const a = Math.abs(v)
+  const digits = price >= 10 ? 2 : price >= 1 ? 3 : 4
+  return `$${a.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
 }
 
 /** Every share card shows time in US Eastern, whatever the viewer's or the
@@ -210,8 +212,10 @@ function drawChart(
   const padX = 36
   const px0 = box.x + padX
   const px1 = box.x + box.w - padX
-  const py0 = box.y + 78                 // room for the high label
-  const py1 = box.y + box.h - 78         // room for the low label
+  const axisH = 72                       // date strip inside the panel
+  const plotBottom = box.y + box.h - axisH
+  const py0 = box.y + 24 + 56            // room for the high label
+  const py1 = plotBottom - 56            // room for the low label
 
   const pts = h.points
   const t0 = pts[0][0]
@@ -290,8 +294,8 @@ function drawChart(
     ctx.fillText(text, lx, above ? y - 22 : y + 40)
     ctx.restore()
   }
-  if (hiI !== pts.length - 1 || pts.length < 3) label(hiI, `High close ${formatPrice(hi)}`, true)
-  if (loI !== pts.length - 1 && loI !== hiI) label(loI, `Low close ${formatPrice(lo)}`, false)
+  if (hiI !== pts.length - 1 || pts.length < 3) label(hiI, `High ${formatPrice(hi)}`, true)
+  if (loI !== pts.length - 1 && loI !== hiI) label(loI, `Low ${formatPrice(lo)}`, false)
 
   // End marker
   const ex = X(t1)
@@ -300,13 +304,16 @@ function drawChart(
   ctx.beginPath(); ctx.arc(ex, ey, 11, 0, Math.PI * 2); ctx.fillStyle = accent; ctx.fill()
   ctx.lineWidth = 4; ctx.strokeStyle = p.bgBottom; ctx.stroke()
 
-  // X-axis dates (outside the panel, below)
+  // X-axis dates in their own strip inside the panel, under a hairline
+  ctx.strokeStyle = p.line
+  ctx.lineWidth = 2
+  ctx.beginPath(); ctx.moveTo(px0, plotBottom); ctx.lineTo(px1, plotBottom); ctx.stroke()
   ctx.fillStyle = p.faint
   setFont(ctx, 24, 600)
-  const ay = box.y + box.h + 42
-  ctx.textAlign = 'left';   ctx.fillText(fmtDate(t0, h.range, true), box.x + 6, ay)
+  const ay = box.y + box.h - 26
+  ctx.textAlign = 'left';   ctx.fillText(fmtDate(t0, h.range, true), px0, ay)
   ctx.textAlign = 'center'; ctx.fillText(fmtDate(pts[Math.floor(pts.length / 2)][0], h.range), box.x + box.w / 2, ay)
-  ctx.textAlign = 'right';  ctx.fillText(fmtDate(t1, h.range, true), box.x + box.w - 6, ay)
+  ctx.textAlign = 'right';  ctx.fillText(fmtDate(t1, h.range, true), px1, ay)
   ctx.textAlign = 'left'
 }
 
@@ -329,47 +336,39 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
   drawBackground(ctx, p, accent)
   ctx.textBaseline = 'alphabetic'
 
-  // ── Brand bar ────────────────────────────────────────────────────────────
-  drawEagle(ctx, PAD, 78, 46, p.text)
-  ctx.fillStyle = p.muted
-  setFont(ctx, 26, 600)
-  ctx.textAlign = 'right'
-  ctx.fillText(
-    input.history?.points.length ? formatEasternDate(new Date(input.history.points[input.history.points.length - 1][0] * 1000)) : 'Timestamp unavailable',
-    SNAPSHOT_W - PAD, 112,
-  )
-  ctx.textAlign = 'left'
-
-  // ── Ticker pill + sector ─────────────────────────────────────────────────
+  // ── Header: ticker pill + sector on the left, logo on the right ──────────
   setFont(ctx, 32, 800, true)
-  const tw = ctx.measureText(input.ticker).width
+  const tickerText = ellipsize(ctx, input.ticker, CW / 2 - 52)
+  const tw = ctx.measureText(tickerText).width
   const pillW = tw + 52
-  rr(ctx, PAD, 178, pillW, 62, 18)
+  rr(ctx, PAD, 72, pillW, 62, 18)
   ctx.fillStyle = rgba(accent, 0.14); ctx.fill()
   ctx.lineWidth = 2; ctx.strokeStyle = rgba(accent, 0.38); ctx.stroke()
   ctx.fillStyle = accent
   ctx.textBaseline = 'middle'
-  ctx.fillText(input.ticker, PAD + 26, 210)
+  ctx.fillText(tickerText, PAD + 26, 104)
   setFont(ctx, 28, 600)
   ctx.fillStyle = p.muted
-  ctx.fillText(ellipsize(ctx, input.sector, CW - pillW - 24), PAD + pillW + 24, 210)
+  ctx.fillText(ellipsize(ctx, input.sector, CW - pillW - 24 - 46 - 24), PAD + pillW + 24, 104)
   ctx.textBaseline = 'alphabetic'
+  drawEagle(ctx, SNAPSHOT_W - PAD - 46, 72 + (62 - 46 * 19 / 24) / 2, 46, p.text)
 
   // ── Company ──────────────────────────────────────────────────────────────
   const cs = fitSize(ctx, input.company, CW, 62, 34, 800)
   setFont(ctx, cs, 800)
   ctx.fillStyle = p.text
-  ctx.fillText(ellipsize(ctx, input.company, CW), PAD, 332)
+  ctx.fillText(ellipsize(ctx, input.company, CW), PAD, 214)
 
   // ── Price ────────────────────────────────────────────────────────────────
   const priceText = formatPrice(price)
-  const ps = fitSize(ctx, priceText, CW, 136, 72, 800)
+  const ps = fitSize(ctx, priceText, CW, 112, 64, 800)
   setFont(ctx, ps, 800)
   ctx.fillStyle = p.text
-  ctx.fillText(priceText, PAD, 332 + 40 + ps * 0.86)
+  const priceY = 244 + Math.round(ps * 0.74)
+  ctx.fillText(priceText, PAD, priceY)
 
   // ── Change row ───────────────────────────────────────────────────────────
-  const rowY = 332 + 40 + ps * 0.86 + 40
+  const rowY = priceY + 36
   if (change) {
     const pctText = fmtSigned(change.pct, Math.abs(change.pct) >= 100 ? 1 : 2, '%')
     setFont(ctx, 36, 800)
@@ -390,7 +389,7 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
 
     setFont(ctx, 30, 600)
     ctx.fillStyle = p.muted
-    const absText = `${change.abs < 0 ? '−' : change.abs > 0 ? '+' : ''}${fmtMoneyAbs(change.abs)}`
+    const absText = `${change.abs < 0 ? '−' : change.abs > 0 ? '+' : ''}${fmtMoneyChange(change.abs, change.last)}`
     ctx.fillText(ellipsize(ctx, `${absText}  ·  ${RANGE_LABEL[input.range]}`, CW - chipW - 24), PAD + chipW + 24, rowY + 37)
     ctx.textBaseline = 'alphabetic'
   } else {
@@ -402,17 +401,17 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
   }
 
   // ── Chart ────────────────────────────────────────────────────────────────
-  drawChart(ctx, p, accent, input.history, change ? change.baseline : null, { x: PAD, y: 650, w: CW, h: 392 })
+  drawChart(ctx, p, accent, input.history, change ? change.baseline : null, { x: PAD, y: 476, w: CW, h: 620 })
 
   // Preserve the provider bar timestamp for the understated footer.
-  const stamp = input.history ? new Date(input.history.points[input.history.points.length - 1][0] * 1000) : null
+  const stamp = input.history?.points.length ? new Date(input.history.points[input.history.points.length - 1][0] * 1000) : null
   const asOf = formatEasternStamp(stamp)
 
   // ── Performance tiles ────────────────────────────────────────────────────
   const n = input.perf.length || 1
   const gap = 12
   const tileW = (CW - gap * (n - 1)) / n
-  const tileY = 1116
+  const tileY = 1130
   input.perf.forEach((t, i) => {
     const x = PAD + i * (tileW + gap)
     const v = typeof t.value === 'number' && Number.isFinite(t.value) ? t.value : null
