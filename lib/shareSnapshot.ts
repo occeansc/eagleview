@@ -6,7 +6,6 @@
 
 import { RANGE_LABEL, computeChange } from './history'
 import type { HistoryPayload, HistoryRange } from './history'
-import { formatPrice } from './types'
 
 export type SnapshotTheme = 'dark' | 'light'
 
@@ -128,10 +127,17 @@ export function fmtSigned(v: number, digits: number, suffix = ''): string {
   return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(digits)}${suffix}`
 }
 
+/** Card price: two decimals from $1 up (the app's formatPrice shows $3.720), four below $1. */
+function fmtCardPrice(price: number | null): string {
+  if (price === null || !Number.isFinite(price)) return '—'
+  const digits = price >= 1 ? 2 : 4
+  return `$${price.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
+}
+
 /** Dollar change at the asset's own price precision ($41.72 → +$0.72, not +$0.7215). */
 function fmtMoneyChange(v: number, price: number): string {
   const a = Math.abs(v)
-  const digits = price >= 10 ? 2 : price >= 1 ? 3 : 4
+  const digits = price >= 1 ? 2 : 4
   return `$${a.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
 }
 
@@ -294,8 +300,8 @@ function drawChart(
     ctx.fillText(text, lx, above ? y - 22 : y + 40)
     ctx.restore()
   }
-  if (hiI !== pts.length - 1 || pts.length < 3) label(hiI, `High ${formatPrice(hi)}`, true)
-  if (loI !== pts.length - 1 && loI !== hiI) label(loI, `Low ${formatPrice(lo)}`, false)
+  if (hiI !== pts.length - 1 || pts.length < 3) label(hiI, `High ${fmtCardPrice(hi)}`, true)
+  if (loI !== pts.length - 1 && loI !== hiI) label(loI, `Low ${fmtCardPrice(lo)}`, false)
 
   // End marker
   const ex = X(t1)
@@ -353,19 +359,37 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
   ctx.textBaseline = 'alphabetic'
   drawEagle(ctx, SNAPSHOT_W - PAD - 46, 72 + (62 - 46 * 19 / 24) / 2, 46, p.text)
 
-  // ── Company ──────────────────────────────────────────────────────────────
-  const cs = fitSize(ctx, input.company, CW, 62, 34, 800)
-  setFont(ctx, cs, 800)
-  ctx.fillStyle = p.text
-  ctx.fillText(ellipsize(ctx, input.company, CW), PAD, 214)
+  // ── Company: secondary — smaller, lighter weight, softened colour ─────────
+  const cs = fitSize(ctx, input.company, CW, 44, 28, 600)
+  setFont(ctx, cs, 600)
+  ctx.fillStyle = rgba(p.text, 0.74)
+  ctx.fillText(ellipsize(ctx, input.company, CW), PAD, 204)
 
-  // ── Price ────────────────────────────────────────────────────────────────
-  const priceText = formatPrice(price)
-  const ps = fitSize(ctx, priceText, CW, 112, 64, 800)
+  // ── Price: the hero — large and heavy, with a quieter currency sign ──────
+  const priceText = fmtCardPrice(price)
+  const numText = priceText.startsWith('$') ? priceText.slice(1) : priceText
+  const hasSign = numText !== priceText
+  let ps = 132
+  const signScale = 0.5
+  const measureHero = (size: number) => {
+    setFont(ctx, size, 800)
+    const nw = ctx.measureText(numText).width
+    setFont(ctx, size * signScale, 700)
+    return nw + (hasSign ? ctx.measureText('$').width + size * 0.03 : 0)
+  }
+  while (ps > 2 && measureHero(ps) > CW) ps -= 2
+  const priceY = 232 + Math.round(ps * 0.74)
+  let nx = PAD
+  if (hasSign) {
+    setFont(ctx, ps * signScale, 700)
+    ctx.fillStyle = p.muted
+    // Sit the sign at the cap-height of the figures.
+    ctx.fillText('$', PAD, priceY - ps * 0.74 + ps * signScale * 0.82)
+    nx += ctx.measureText('$').width + ps * 0.03
+  }
   setFont(ctx, ps, 800)
   ctx.fillStyle = p.text
-  const priceY = 244 + Math.round(ps * 0.74)
-  ctx.fillText(priceText, PAD, priceY)
+  ctx.fillText(numText, nx, priceY)
 
   // ── Change row ───────────────────────────────────────────────────────────
   const rowY = priceY + 36
@@ -389,7 +413,7 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
 
     setFont(ctx, 30, 600)
     ctx.fillStyle = p.muted
-    const absText = `${change.abs < 0 ? '−' : change.abs > 0 ? '+' : ''}${fmtMoneyChange(change.abs, change.last)}`
+    const absText = `${change.abs < 0 ? '−' : change.abs > 0 ? '+' : ''}${fmtMoneyChange(change.abs, price ?? change.last)}`
     ctx.fillText(ellipsize(ctx, `${absText}  ·  ${RANGE_LABEL[input.range]}`, CW - chipW - 24), PAD + chipW + 24, rowY + 37)
     ctx.textBaseline = 'alphabetic'
   } else {

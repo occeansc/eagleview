@@ -376,18 +376,26 @@ try:
         context.close()
         print('Real canvas extreme signed/long-label/large-5Y and all-missing exports generated in both themes')
         context = browser.new_context(timezone_id='Asia/Tokyo')
+        context.add_init_script("""window.assetDraws=[];const fill=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(s,x,y,...args){window.assetDraws.push({s,x,y,width:this.measureText(s).width,font:this.font});return fill.call(this,s,x,y,...args)}""")
         page = context.new_page()
         page.goto(origin)
-        for name, price, baseline in [('positive',41.72,41),('negative',41.72,42.44),('long',12345.67,12000),('penny',0.1234,0.12),('missing',None,None)]:
+        for name, price, baseline in [('positive',41.72,41),('negative',41.72,42.44),('long',12345.67,12000),('penny',0.1234,0.12),('small',3.72,3),('intel',6669.83,6669),('boundary',0.99999,0.99),('huge',999999999999999.9,999999999999999.9),('missing',None,None)]:
             for theme in ['light','dark']:
                 image = page.evaluate('''async ({name,price,baseline,theme})=>{
+                    window.assetDraws=[];
                     const t=Date.parse('2026-12-08T03:30:00Z')/1000;
-                    const blob=await window.renderSnapshot({ticker:name==='long'?'LONGTICKER'.repeat(10):name.toUpperCase(),company:name==='long'?'Very long international company name '.repeat(8):'Asset polish browser fixture',sector:'Technology and diversified international investment sector',range:'1D',fallbackPrice:null,history:price===null?null:{range:'1D',timezone:'Asia/Tokyo',price,previousClose:baseline,points:[[t-120,baseline],[t-60,price*1.01],[t,price]]},theme,perf:['1D','1W','1M','3M','6M','YTD'].map(label=>({label,value:1.23})),date:new Date()});
+                    const blob=await window.renderSnapshot({ticker:name==='long'?'LONGTICKER'.repeat(10):name.toUpperCase(),company:name==='long'?'Very long international company name '.repeat(8):name==='intel'?'Intel Corporation':'International diversified investment company group name!',sector:'Technology and diversified international investment sector',range:'1D',fallbackPrice:null,history:price===null?null:{range:'1D',timezone:'Asia/Tokyo',price,previousClose:baseline,points:[[t-120,baseline],[t-60,price*1.01],[t,price]]},theme,perf:['1D','1W','1M','3M','6M','YTD'].map(label=>({label,value:1.23})),date:new Date()});
                     return await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.readAsDataURL(blob)});
                 }''', dict(name=name,price=price,baseline=baseline,theme=theme))
                 (out / f'asset-{name}-{theme}.png').write_bytes(base64.b64decode(image))
+                assert page.evaluate('''price=>{
+                    const d=window.assetDraws;
+                    const expected=price===null?'—':price.toLocaleString('en-US',{minimumFractionDigits:price>=1?2:4,maximumFractionDigits:price>=1?2:4});
+                    const hero=d.find(t=>t.s===expected&&t.y>230&&t.y<340), sign=d.find(t=>t.s==='$');
+                    return !!hero&&hero.x+hero.width<=1008.01&&(!sign||sign.x+sign.width<hero.x)&&d.filter(t=>t.y===104).every(t=>t.x+t.width<=938)&&d.filter(t=>/^(High|Low) /.test(t.s)).every(t=>t.y>476&&t.y<1024)&&d.filter(t=>t.y===1070).length===(price===null?0:3);
+                }''', price), (name, theme)
         context.close()
-        print('Asset positive/negative/long/penny/missing real exports, both themes, Tokyo browser timezone passed')
+        print('Asset positive/negative/long/56-character company/penny/3.72/6669.83/raw-boundary/huge/missing real exports and measured drawing bounds, both themes, Tokyo browser timezone passed')
         browser.close()
         print('Mock native cancellation, share/copy rejection download fallbacks, canvas failure recovery passed')
 finally:
