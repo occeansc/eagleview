@@ -19,7 +19,7 @@ function resolve(name, from) {
   return factories[name+'.tsx'] ? name+'.tsx' : factories[name+'.ts'] ? name+'.ts' : name;
 }
 function req(name, from='') {
-  if(name==='@/lib/supabase') return {getSupabaseClient:()=>({from:()=>({select:()=>({eq:()=>Promise.resolve({data:location.search.includes('header')?Array.from({length:33},(_,i)=>({...holding,id:i+1,ticker:'UP'+i})): [holding,{...holding,id:2,ticker:'DOWN',quarter_pct:-12},{...holding,id:3,ticker:'FLAT',quarter_pct:0},...Array.from({length:20},(_,i)=>({...holding,id:4+i,ticker:'FIX'+i,quarter_pct:i===0?null:i%2?-i:i}))]})})})})};
+  if(name==='@/lib/supabase') return {getSupabaseClient:()=>({from:()=>({select:()=>({eq:()=>Promise.resolve({data:new URLSearchParams(location.search).has('counts') ? new URLSearchParams(location.search).get('counts').split(',').flatMap((n,k)=>Array.from({length:Number(n)},(_,i)=>({...holding,id:k*10000+i,ticker:'C'+k+'X'+i,quarter_pct:[4,0,-4,null][k]}))) : location.search.includes('header')?Array.from({length:33},(_,i)=>({...holding,id:i+1,ticker:'UP'+i})): [holding,{...holding,id:2,ticker:'DOWN',quarter_pct:-12},{...holding,id:3,ticker:'FLAT',quarter_pct:0},...Array.from({length:20},(_,i)=>({...holding,id:4+i,ticker:'FIX'+i,quarter_pct:i===0?null:i%2?-i:i}))]})})})})};
   if(name==='react') return React;
   if(name==='react-dom') return ReactDOM;
   if(name==='react/jsx-runtime') return {jsx: (t,p,k)=>React.createElement(t,{...p,key:k}), jsxs: (t,p,k)=>React.createElement(t,{...p,key:k}), Fragment:React.Fragment};

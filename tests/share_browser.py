@@ -161,6 +161,58 @@ try:
                 page.screenshot(path=str(out / f'header-{width}-{theme}.png'), animations='disabled')
                 context.close()
         print('Header: both real streak consumers, cap boundaries, 33/0 breadth, 0/1/2 badges, signed long returns, four widths and two themes passed')
+        # Inline flat counts: real CSS geometry, including overflow and missing states.
+        inline_cases = [(10, 1, 11, 0), (10, 1, 11, 1), (33, 0, 0, 0),
+                        (33, 33, 33, 0), (333, 333, 333, 0), (0, 23, 0, 0),
+                        (0, 0, 0, 23), (0, 0, 0, 0)]
+        for width in [320, 390, 768, 1440]:
+            for theme in ['light', 'dark']:
+                context = browser.new_context(viewport={'width': width, 'height': 1000}, reduced_motion='reduce')
+                page = context.new_page()
+                for up, flat, down, missing in inline_cases:
+                    page.goto(origin + '/?sector&counts=' + ','.join(map(str, (up, flat, down, missing))) + ('&dark' if theme == 'dark' else ''))
+                    page.wait_for_function('!!window.patchSector')
+                    if not up + flat + down + missing:
+                        page.get_by_text('No stock data yet', exact=True).wait_for()
+                        assert page.locator('[data-testid="sector-header-breadth"]').count() == 0
+                        continue
+                    block = page.locator('[data-testid="sector-header-breadth"]')
+                    block.wait_for()
+                    for name, value in [('EV', 24.62), ('Electric Vehicles and Advanced Transportation Infrastructure', 123456.78), ('Very Long Multiline Sector Title for Emerging Global Transportation and Energy Infrastructure', -123456.78)]:
+                        page.evaluate('([name,quarter_pct])=>window.patchSector({name,quarter_pct})', [name, value])
+                        page.wait_for_timeout(180)  # Finish the sheet entrance before measuring/capturing.
+                        geometry = block.evaluate('''el=>{
+                            const r=e=>{const b=e.getBoundingClientRect();return {top:b.top,bottom:b.bottom,left:b.left,right:b.right}};
+                            return {width:el.offsetWidth, rows:el.children.length, counts:[...el.firstElementChild.children].map(r),
+                                lines:[...el.children].map(r), fits:el.scrollWidth<=el.clientWidth,
+                                texts:[...el.firstElementChild.children].map(e=>e.textContent)};
+                        }''')
+                        assert geometry['texts'] == [str(up)+'↑'] + ([str(flat)+' flat'] if flat else []) + [str(down)+'↓'], geometry
+                        assert geometry['rows'] == 3 + bool(missing), geometry  # No fourth flat line; missing remains separate.
+                        assert [round(r['bottom'] - r['top']) for r in geometry['lines'][:3]] == [15, 6, 10], geometry  # Exact no-flat baseline heights.
+                        assert round(geometry['lines'][2]['bottom'] - geometry['lines'][0]['top']) == 43, geometry
+                        assert geometry['fits'], geometry
+                        tops = [r['top'] for r in geometry['counts']]
+                        assert max(tops) - min(tops) < 1, geometry
+                        for left, right in zip(geometry['counts'], geometry['counts'][1:]):
+                            assert left['right'] <= right['left'], geometry
+                        if max(up, flat, down) <= 33 and flat <= 1:
+                            assert geometry['width'] == 104, geometry
+                        assert block.locator(':scope > span').last.inner_text() == (str(missing)+' unavailable' if missing else '67% breadth')
+                        row = page.locator('[data-testid="sector-return-breadth"]')
+                        assert row.evaluate('(el)=>el.scrollWidth<=el.clientWidth')
+                        assert row.evaluate('(el)=>{const a=el.firstElementChild.getBoundingClientRect(),b=el.lastElementChild.getBoundingClientRect();return b.top>=a.bottom || b.left>=a.right}')
+                        title = page.locator('h2')
+                        assert title.evaluate('(el)=>el.scrollWidth<=el.clientWidth')
+                        assert title.evaluate('(el)=>el.getBoundingClientRect().bottom<=el.nextElementSibling.getBoundingClientRect().top')
+                        assert title.evaluate('(el)=>{const range=document.createRange();range.selectNodeContents(el);const t=range.getBoundingClientRect(),b=el.parentElement.querySelector("button").getBoundingClientRect();return t.right<=b.left || t.top>=b.bottom}')
+                        bars = page.locator('[data-testid="holding-breadth"] > span').evaluate_all('(els)=>els.map(e=>parseFloat(e.style.width))')
+                        total = up + flat + down + missing
+                        assert abs(bars[0] - up / total * 100) < 0.001 and abs(bars[1] - down / total * 100) < 0.001
+                        if (up, flat, down, missing) == (10, 1, 11, 0):
+                            page.screenshot(path=str(out / f'inline-{width}-{theme}-{value}.png'), animations='disabled')
+                context.close()
+        print('Inline flat: 8 population cases × 3 titles/returns × 4 widths × 2 themes; count top alignment, no extra flat row, missing line, neutral ratios, title/pill/count non-overlap passed')
         # Sector popup polish: real DOM, keyboard, stable geometry, responsive screenshots.
         for width in [320, 390, 768, 1440]:
             for theme in ['light', 'dark']:
