@@ -9,7 +9,7 @@ import {
 import { EagleIcon, FlameIcon, TrendingUpIcon, TrendingDownIcon } from './Icons'
 import SectorCard from './SectorCard'
 import BenchmarkBar from './BenchmarkBar'
-import HoldingsModal from './HoldingsModal'
+import HoldingsModal, { sectorPager } from './HoldingsModal'
 import MarketRegime from './MarketRegime'
 import BadgeLegend from './BadgeLegend'
 
@@ -290,10 +290,11 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
       {/* ── Modal ───────────────────────────────── */}
       {selected && (
         <HoldingsModal
-          sector={selected}
+          sector={sectors.find(s => s.id === selected.id) ?? selected}
           period={period}
           benchmarks={benchmarks}
           onClose={() => setSelected(null)}
+          pager={sectorPager(displayed, selected, setSelected)}
         />
       )}
     </div>

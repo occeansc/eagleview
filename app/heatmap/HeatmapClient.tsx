@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react'
 import type { Sector, Benchmark, Period } from '@/lib/types'
 import { getPeriodValue, getBreadth, computeScorecard } from '@/lib/types'
-import HoldingsModal from '@/components/HoldingsModal'
+import HoldingsModal, { sectorPager } from '@/components/HoldingsModal'
 import { useTheme } from '@/components/ThemeProvider'
 
 // Heatmap shows all 8 periods (1D through 5Y).
@@ -293,10 +293,11 @@ export default function HeatmapClient({ sectors, benchmarks }: Props) {
 
       {active && (
         <HoldingsModal
-          sector={active}
+          sector={sectors.find(s => s.id === active.id) ?? active}
           period={period}
           benchmarks={benchmarks}
           onClose={() => setActive(null)}
+          pager={sectorPager(sorted, active, setActive)}
         />
       )}
     </div>

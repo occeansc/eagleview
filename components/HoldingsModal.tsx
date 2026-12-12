@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useRef, forwardRef } from 'react'
+import { useEffect, useLayoutEffect, useState, useRef, forwardRef } from 'react'
 import dynamic from 'next/dynamic'
 import { useModalScrollLock, useDialogFocus } from '@/lib/modalScroll'
 import { createPortal } from 'react-dom'
@@ -11,18 +11,47 @@ import {
 import { getSupabaseClient } from '@/lib/supabase'
 import { benchmarkLayout, holdingBreadth, finiteReturn } from '@/lib/holdingsComparison'
 import { useHorizontalSwipe } from '@/lib/swipe'
-import { CloseIcon, ZapIcon, ChevronDownIcon, ShareIcon, PlusIcon } from './Icons'
+import { CloseIcon, ZapIcon, ChevronDownIcon, ShareIcon, PlusIcon, ChevronLeftIcon, ChevronRightIcon } from './Icons'
 import TickerModal from './TickerModal'
 
 // Loaded on demand — only downloads the first time someone taps Share.
 const SectorShareSheet = dynamic(() => import('./SectorShareSheet'), { ssr: false })
+
+/** Optional: lets the modal step through the sectors of the list it was opened from. */
+export interface SectorPager {
+  index:   number          // 0-based position in the list
+  total:   number
+  onPrev?: () => void      // absent on the first sector
+  onNext?: () => void      // absent on the last sector
+}
 
 interface Props {
   sector:     Sector
   period:     Period
   benchmarks: Benchmark[]
   onClose:    () => void
+  pager?:     SectorPager
 }
+
+/** Build the pager for a modal opened from `list` (bounded: no wrap-around). Undefined when the
+ *  sector isn't in the list or there is nothing to step to. */
+export function sectorPager(list: Sector[], current: Sector, select: (s: Sector) => void): SectorPager | undefined {
+  const i = list.findIndex(s => s.id === current.id)
+  if (i < 0 || list.length < 2) return undefined
+  return {
+    index: i,
+    total: list.length,
+    onPrev: i > 0 ? () => select(list[i - 1]) : undefined,
+    onNext: i < list.length - 1 ? () => select(list[i + 1]) : undefined,
+  }
+}
+
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
+
+// Holdings already fetched this session, so swiping back to a sector shows it instantly
+// (a fresh fetch still runs underneath and replaces it).
+type HoldingsEntry = { rows: SectorHolding[]; syncedAt: string }
+const HOLDINGS_CACHE_LIMIT = 12
 
 /** Format an ISO timestamp as "12 Jun, 14:30" in the user's local timezone */
 function formatSyncTime(iso: string): string {
@@ -39,7 +68,7 @@ export default function HoldingsModal(props: Props) {
   return createPortal(<ModalContent {...props} />, document.body)
 }
 
-function ModalContent({ sector, period, benchmarks, onClose }: Props) {
+function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
   const [holdings, setHoldings]     = useState<SectorHolding[]>([])
   const [loading, setLoading]       = useState(true)
   const [selectedTicker, setSelectedTicker] = useState<SectorHolding | null>(null)
@@ -51,17 +80,40 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
   const dropdownRef = useRef<HTMLDivElement>(null)
   const tickerTriggerRef = useRef<HTMLElement | null>(null)
   const sheetRef         = useRef<HTMLDivElement>(null)
-  const lastViewedRef    = useRef<string | null>(null)   // swipe left from the sector view returns to the last asset you looked at
+  const contentRef       = useRef<HTMLDivElement>(null)
+  const slideRef         = useRef<'next' | 'prev' | null>(null)
   const scrollRef   = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
+  const holdingsCache = useRef(new Map<number, HoldingsEntry>()).current
+  const [refreshing, setRefreshing] = useState(true)
+  const [refreshError, setRefreshError] = useState(false)
+  const [holdingsSync, setHoldingsSync] = useState<string | null>(null)
+  // Invalidate old requests before paint, even if the transport ignores abort.
+  useIsoLayoutEffect(() => {
     let active = true
-    setHoldings([]); setLoading(true); setSelectedTicker(null); lastViewedRef.current = null
-    getSupabaseClient()
+    const cached = holdingsCache.get(sector.id)
+    setHoldings(cached?.rows ?? []); setLoading(!cached)
+    setHoldingsSync(cached?.syncedAt ?? null)
+    setRefreshing(true); setRefreshError(false)
+    setSelectedTicker(null); setShareOpen(false); setDropdownOpen(null)
+    tickerTriggerRef.current = null
+    Promise.resolve(getSupabaseClient()
       .from('sector_holdings')
       .select('*')
-      .eq('sector_id', sector.id)
-      .then(({ data }) => { if (active) { setHoldings(data ?? []); setLoading(false) } })
+      .eq('sector_id', sector.id))
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error || !Array.isArray(data)) throw error ?? new Error('Holdings unavailable')
+        const rows = (data as SectorHolding[]).filter(h => h.sector_id === sector.id)
+        holdingsCache.delete(sector.id)
+        holdingsCache.set(sector.id, { rows, syncedAt: sector.updated_at })
+        if (holdingsCache.size > HOLDINGS_CACHE_LIMIT) holdingsCache.delete(holdingsCache.keys().next().value!)
+        setHoldings(rows); setHoldingsSync(sector.updated_at); setLoading(false)
+        setRefreshing(false)
+      }).catch(() => {
+        if (!active) return
+        setLoading(false); setRefreshing(false); setRefreshError(true)
+      })
     return () => { active = false }
   }, [sector.id])
 
@@ -143,30 +195,46 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
   const showAsset = (i: number) => {
     const h = sorted[i]
     if (!h) return
-    lastViewedRef.current = h.ticker
     tickerTriggerRef.current = rowFor(h.id) ?? tickerTriggerRef.current
     setSelectedTicker(h)
   }
-  // From the sector view a left swipe opens the asset you last looked at (the top-ranked one the first time).
-  useHorizontalSwipe(
-    sheetRef,
-    { onLeft: () => showAsset(Math.max(0, sorted.findIndex(h => h.ticker === lastViewedRef.current))) },
-    !loading && sorted.length > 0 && !shareOpen && !selectedTicker,
-  )
+  // ── Sector ⇄ sector navigation ─────────────────────────────────────────────
+  // Swipe left = next sector, right = previous. Only while no asset or share sheet is
+  // stacked on top (those own the gesture), and bounded: it never wraps around.
+  const navigable = !!pager && !shareOpen && !selectedTicker
+  const goNextSector = () => { if (!navigable || !pager?.onNext) return; slideRef.current = 'next'; pager.onNext() }
+  const goPrevSector = () => { if (!navigable || !pager?.onPrev) return; slideRef.current = 'prev'; pager.onPrev() }
+  useHorizontalSwipe(sheetRef, { onLeft: goNextSector, onRight: goPrevSector }, navigable)
 
   useEffect(() => {
-    if (loading || shareOpen || selectedTicker || !sorted.length) return
+    if (!navigable) return
     const sheet = sheetRef.current
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
-      if (e.key !== 'ArrowRight' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !target || !sheet?.contains(target)) return
-      if (target.closest('input, textarea, select, button, [contenteditable], [data-no-swipe]')) return
-      e.preventDefault()
-      showAsset(Math.max(0, sorted.findIndex(h => h.ticker === lastViewedRef.current)))
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !target || !sheet?.contains(target)) return
+      if (target.closest('input, textarea, select, button, [role="button"], [contenteditable], [data-no-swipe]')) return
+      if (e.key === 'ArrowRight' && pager?.onNext) { e.preventDefault(); goNextSector() }
+      else if (e.key === 'ArrowLeft' && pager?.onPrev) { e.preventDefault(); goPrevSector() }
     }
     sheet?.addEventListener('keydown', onKey)
     return () => sheet?.removeEventListener('keydown', onKey)
   })
+
+  // New sector: back to the top, and (when it came from a swipe) one short slide-and-fade
+  // on transform/opacity only — no remount, so focus and the open sheet stay put.
+  useIsoLayoutEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 })
+    const dir = slideRef.current
+    slideRef.current = null
+    const el = contentRef.current
+    if (!dir || !el || typeof el.animate !== 'function') return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const from = dir === 'next' ? 28 : -28
+    el.animate(
+      [{ opacity: 0, transform: `translate3d(${from}px,0,0)` }, { opacity: 1, transform: 'translate3d(0,0,0)' }],
+      { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    )
+  }, [sector.id])
 
   useEffect(() => {
     if (!selectedTicker || loading) return
@@ -187,18 +255,43 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
     >
       {/* Sheet / card */}
       <div
-        ref={sheetRef}
+        ref={sheetRef} tabIndex={-1}
         role="dialog" aria-modal={!selectedTicker && !shareOpen || undefined} aria-label={`${sector.name} sector`}
         className="modal-sheet w-full sm:max-w-xl sm:rounded-[28px] rounded-t-[28px] flex flex-col overflow-hidden"
         style={{ maxHeight: 'min(92vh, 760px)' }}
         onMouseDown={e => e.stopPropagation()}
       >
+        <div ref={contentRef} className="flex flex-col min-h-0 flex-1">
         {/* ── Unified gradient top section: drag handle + header ── */}
         <div className="shrink-0" style={{ background: headerBg }}>
 
-          {/* Drag handle — mobile, pill now tinted */}
-          <div className="sm:hidden flex justify-center pt-3 pb-1">
-            <div className={`w-10 h-1 rounded-full ${handlePill}`} />
+          {/* Handle row — mobile, pill tinted. With a sector list it also carries the
+              previous / next arrows, flanking the pill so they take no extra height. */}
+          <div className={`${pager ? 'flex' : 'sm:hidden flex'} items-center justify-center gap-2 pt-3 pb-1`}>
+            {pager && (
+              <button
+                type="button"
+                onClick={goPrevSector}
+                disabled={!pager.onPrev || !navigable}
+                className="-my-2.5 w-9 h-6 flex items-center justify-center rounded-full text-slate-400 dark:text-slate-500 enabled:hover:text-slate-700 dark:enabled:hover:text-slate-200 enabled:hover:bg-white/60 dark:enabled:hover:bg-white/10 transition-colors disabled:opacity-25"
+                aria-label="Previous sector"
+              >
+                <ChevronLeftIcon size={13} />
+              </button>
+            )}
+            <div className={`w-10 h-1 rounded-full ${pager ? '' : 'sm:hidden'} ${handlePill}`} />
+            {pager && (
+              <button
+                type="button"
+                onClick={goNextSector}
+                disabled={!pager.onNext || !navigable}
+                className="-my-2.5 w-9 h-6 flex items-center justify-center rounded-full text-slate-400 dark:text-slate-500 enabled:hover:text-slate-700 dark:enabled:hover:text-slate-200 enabled:hover:bg-white/60 dark:enabled:hover:bg-white/10 transition-colors disabled:opacity-25"
+                aria-label="Next sector"
+              >
+                <ChevronRightIcon size={13} />
+              </button>
+            )}
+            {pager && <span className="sr-only" aria-live="polite">Sector {pager.index + 1} of {pager.total}</span>}
           </div>
 
           {/* ── Sticky header ────────────────────── */}
@@ -214,7 +307,7 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
             <button
               ref={shareTriggerRef}
               onClick={() => setShareOpen(true)}
-              disabled={loading}
+              disabled={loading || refreshing || refreshError}
               className="absolute right-[3.75rem] top-5 w-8 h-8 disabled:opacity-40 bg-white/70 dark:bg-slate-900/70 hover:bg-white dark:hover:bg-slate-900 flex items-center justify-center rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors shadow-sm"
               aria-label={`Share ${sector.name} sector snapshot`}
             >
@@ -312,7 +405,7 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
               vs Market
             </p>
             <BenchmarkRows
-              key={`${sector.id}:${localPeriod}`}
+
               sectorVal={sectorVal}
               benchmarks={benchmarks}
               period={localPeriod}
@@ -371,8 +464,8 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
                       data-holding-id={h.id}
                       role="button"
                       tabIndex={0}
-                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tickerTriggerRef.current = e.currentTarget; lastViewedRef.current = h.ticker; setSelectedTicker(h) } }}
-                      onClick={e => { tickerTriggerRef.current = e.currentTarget; lastViewedRef.current = h.ticker; setSelectedTicker(h) }}
+                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tickerTriggerRef.current = e.currentTarget; setSelectedTicker(h) } }}
+                      onClick={e => { tickerTriggerRef.current = e.currentTarget; setSelectedTicker(h) }}
                       className="scroll-mt-14 scroll-mb-3 flex items-center gap-2 py-2 px-3 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer group"
                     >
                       <span className="text-[11px] text-slate-300 dark:text-slate-600 w-5 text-right shrink-0 font-mono tabular-nums">
@@ -409,8 +502,11 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
           </p>
           <p className="text-[10px] text-slate-300 dark:text-slate-600 tabular-nums">
             Last sync: {formatSyncTime(sector.updated_at)}
+            {refreshError && <span role="status" className="block">{holdingsSync ? `Cached holdings · Last sync: ${formatSyncTime(holdingsSync)} · Refresh failed` : 'Holdings unavailable · Refresh failed'}</span>}
+            {refreshing && holdingsSync && <span role="status" className="block">Cached holdings · Last sync: {formatSyncTime(holdingsSync)} · Refreshing</span>}
           </p>
         </div>
+        </div>{/* end swipe-animated content */}
       </div>
 
     </div>

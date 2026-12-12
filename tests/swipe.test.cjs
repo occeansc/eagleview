@@ -50,3 +50,33 @@ test('both edges and nonfinite samples stay unclaimed', () => {
   for (const startX of [0,15,375,390]) assert.equal(classifySwipe({...base,startX,dx:-120,dy:0,dt:200}),null)
   for (const field of ['dx','dy','dt','startX','viewportW']) assert.equal(classifySwipe({...base,dx:100,dy:0,dt:200,[field]:Infinity}),null)
 })
+
+test('sector view swipes between sectors (bounded, host-provided pager), not into an asset', () => {
+  const modal = fs.readFileSync(path.join(__dirname, '..', 'components/HoldingsModal.tsx'), 'utf8')
+  assert.match(modal, /useHorizontalSwipe\(sheetRef, \{ onLeft: goNextSector, onRight: goPrevSector \}, navigable\)/)
+  assert.match(modal, /const navigable = !!pager && !shareOpen && !selectedTicker/)
+  assert.doesNotMatch(modal, /lastViewedRef/)
+  assert.match(modal, /el\.animate\(/)
+  assert.match(modal, /prefers-reduced-motion: reduce/)
+  const grid = fs.readFileSync(path.join(__dirname, '..', 'components/SectorGrid.tsx'), 'utf8')
+  const heat = fs.readFileSync(path.join(__dirname, '..', 'app/heatmap/HeatmapClient.tsx'), 'utf8')
+  assert.match(grid, /sectorPager\(displayed, selected, setSelected\)/)
+  assert.match(heat, /sectorPager\(sorted, active, setActive\)/)
+})
+
+test('sectorPager is bounded and hidden when there is nothing to step to', () => {
+  const ts = require('typescript')
+  const src = fs.readFileSync(path.join(__dirname, '..', 'components/HoldingsModal.tsx'), 'utf8')
+  const fn = src.slice(src.indexOf('export function sectorPager'), src.indexOf('const useIsoLayoutEffect'))
+  const js = ts.transpileModule(fn.replace('export ', ''), { compilerOptions: { target: 'es2020' } }).outputText
+  const sectorPager = new Function(js + '; return sectorPager')()
+  const list = [{ id: 1 }, { id: 2 }, { id: 3 }]
+  const picked = []
+  const mid = sectorPager(list, list[1], s => picked.push(s.id))
+  assert.equal(mid.index, 1); assert.equal(mid.total, 3)
+  mid.onPrev(); mid.onNext(); assert.deepEqual(picked, [1, 3])
+  assert.equal(sectorPager(list, list[0], () => {}).onPrev, undefined)
+  assert.equal(sectorPager(list, list[2], () => {}).onNext, undefined)
+  assert.equal(sectorPager(list, { id: 9 }, () => {}), undefined)
+  assert.equal(sectorPager([list[0]], list[0], () => {}), undefined)
+})

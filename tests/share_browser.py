@@ -288,13 +288,12 @@ try:
                 page.keyboard.press('Space')
                 assert toggle.get_attribute('aria-expanded') == 'false'
                 assert toggle.evaluate('(el)=>el===document.activeElement')
-                # Sector identity and period transitions remount comparison state.
+                # Explicit disclosure intent persists across sector and period changes.
                 toggle.click(); page.evaluate('window.changeSector(2)')
-                assert toggle.get_attribute('aria-expanded') == 'false'
-                toggle.click()
+                assert toggle.get_attribute('aria-expanded') == 'true'
                 page.get_by_role('button').filter(has_text='3M Avg').click()
                 page.get_by_role('button', name='1 Day', exact=True).click()
-                assert toggle.get_attribute('aria-expanded') == 'false'
+                assert toggle.get_attribute('aria-expanded') == 'true'
                 toggle.click(); page.keyboard.press('Escape')
                 page.get_by_text('Parent closed', exact=True).wait_for()
                 page.evaluate('window.reopenSector()')
