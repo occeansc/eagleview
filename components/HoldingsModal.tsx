@@ -9,7 +9,8 @@ import {
   getPeriodValue, getMomentumDelta, getBreadth, getRankChange, formatPrice, PERIOD_LABELS,
 } from '@/lib/types'
 import { getSupabaseClient } from '@/lib/supabase'
-import { CloseIcon, ZapIcon, ChevronDownIcon, ShareIcon } from './Icons'
+import { benchmarkLayout, holdingBreadth, finiteReturn } from '@/lib/holdingsComparison'
+import { CloseIcon, ZapIcon, ChevronDownIcon, ShareIcon, PlusIcon } from './Icons'
 import TickerModal from './TickerModal'
 
 // Loaded on demand — only downloads the first time someone taps Share.
@@ -90,7 +91,8 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
 
   const sectorVal     = getPeriodValue(sector, localPeriod)
   const momentumDelta = getMomentumDelta(sector, localPeriod)
-  const breadth       = getBreadth(sector, localPeriod)
+  const storedBreadth = getBreadth(sector, localPeriod)
+  const breadth = storedBreadth !== null && Number.isFinite(storedBreadth) && storedBreadth >= 0 && storedBreadth <= 100 ? storedBreadth : null
   const rankChange    = getRankChange(sector, localPeriod)
   const pos           = sectorVal !== null && sectorVal >= 0
   const pctClass      = pos
@@ -125,7 +127,8 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
   const sorted = [...holdings].sort((a, b) =>
     (getPeriodValue(b, localPeriod) ?? -Infinity) - (getPeriodValue(a, localPeriod) ?? -Infinity)
   )
-  const posCount = sorted.filter(h => (getPeriodValue(h, localPeriod) ?? 0) >= 0).length
+  const counts = holdingBreadth(holdings, localPeriod)
+  const posCount = counts.up
 
   return (
     <>
@@ -214,13 +217,29 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
                 </span>
               )}
               {!loading && holdings.length > 0 && (
-                <span className="text-[12px] ml-auto">
-                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">{posCount}↑</span>
-                  {' '}
-                  <span className="text-rose-500 dark:text-rose-400 font-bold">{holdings.length - posCount}↓</span>
-                  {breadth !== null && (
-                    <span className="text-slate-400 dark:text-slate-500 text-[11px]"> · {breadth}% breadth</span>
-                  )}
+                <span className="ml-auto flex flex-col items-end gap-1.5 text-[12px]">
+                  <span>
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">{posCount}↑</span>
+                    {' '}
+                    <span className="text-rose-500 dark:text-rose-400 font-bold">{counts.down}↓</span>
+                    {counts.flat > 0 && <span className="text-slate-400"> · {counts.flat} flat</span>}
+                    {counts.unknown > 0 && <span className="text-slate-400"> · {counts.unknown} unavailable</span>}
+                    {breadth !== null && (
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]"> · {breadth}% breadth</span>
+                    )}
+                  </span>
+                  {/* Up/down split — the breadth read at a glance */}
+                  <span
+                    aria-hidden="true"
+                    data-testid="holding-breadth"
+                    className="flex h-1 w-full min-w-[88px] overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
+                  >
+                    <span
+                      className="h-full bg-emerald-400 dark:bg-emerald-400/80"
+                      style={{ width: `${(posCount / holdings.length) * 100}%` }}
+                    />
+                    <span className="h-full bg-rose-400 dark:bg-rose-400/80" style={{ width: `${counts.down / holdings.length * 100}%` }} />
+                  </span>
                 </span>
               )}
             </div>
@@ -231,13 +250,13 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
         <div className="overflow-y-auto flex-1 overscroll-contain bg-white dark:bg-slate-900" ref={scrollRef}>
 
           {/* vs Market */}
-          <div className="px-6 py-5 bg-[#FCFCFD] dark:bg-white/[0.02] border-b border-slate-100 dark:border-white/10">
-            <p className="text-[9px] font-bold tracking-[0.09em] uppercase text-slate-400 dark:text-slate-500 mb-4">
+          <div className="px-6 pt-4 pb-3.5 bg-[#FCFCFD] dark:bg-white/[0.02] border-b border-slate-100 dark:border-white/10">
+            <p className="text-[9px] font-bold tracking-[0.09em] uppercase text-slate-400 dark:text-slate-500 mb-2.5">
               vs Market
             </p>
             <BenchmarkRows
+              key={`${sector.id}:${localPeriod}`}
               sectorVal={sectorVal}
-              sectorName={sector.name}
               benchmarks={benchmarks}
               period={localPeriod}
             />
@@ -394,66 +413,108 @@ const PeriodDropdown = forwardRef<
 ))
 PeriodDropdown.displayName = 'PeriodDropdown'
 
-function BenchmarkRows({ sectorVal, sectorName, benchmarks, period }: {
+
+function BenchmarkRow({ label, val, absMax, bold, alpha, dot }: {
+  label: string; val: number | null; absMax: number; bold?: boolean; alpha?: number | null; dot?: boolean
+}) {
+  val = finiteReturn(val)
+  alpha = finiteReturn(alpha ?? null)
+  const isPos = val !== null && val >= 0
+  const w = `${Math.min((Math.abs(val ?? 0) / absMax) * 44, 44)}%`
+  return (
+    <div data-benchmark-row={label} className={`flex items-center gap-1.5 sm:gap-2 py-1.5 ${bold ? 'font-semibold' : ''}`}>
+      <span className={`text-[12px] w-20 sm:w-28 shrink-0 truncate flex items-center gap-1.5 ${bold ? 'text-slate-800 dark:text-slate-200' : 'text-slate-500 dark:text-slate-400'}`}>
+        {dot && (
+          <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full shrink-0 ${val === null ? 'bg-slate-400' : isPos ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+        )}
+        <span className="truncate">{label}</span>
+      </span>
+      <div className="flex-1 relative h-4 flex items-center">
+        <div className="absolute inset-y-0 left-1/2 w-px bg-slate-100 dark:bg-white/10" />
+        {val !== null && (
+          <div
+            data-return-bar=""
+            className={`absolute h-2.5 rounded-sm ${
+              bold ? (isPos ? 'bg-emerald-500' : 'bg-rose-500') : (isPos ? 'bg-emerald-200' : 'bg-rose-200')
+            }`}
+            style={{ width: w, left: isPos ? '50%' : undefined, right: isPos ? undefined : '50%' }}
+          />
+        )}
+      </div>
+      <span className={`font-mono text-[12px] w-14 text-right shrink-0 tabular-nums ${
+        val === null ? 'text-slate-300 dark:text-slate-600' : isPos ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'
+      }`}>
+        {val !== null ? `${val > 0 ? '+' : ''}${val.toFixed(1)}%` : '—'}
+      </span>
+      <span className={`text-[10px] font-bold w-12 text-right shrink-0 tabular-nums ${
+        alpha == null ? 'invisible' : alpha >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'
+      }`}>
+        {alpha != null ? `${alpha >= 0 ? '+' : ''}${alpha.toFixed(1)}pp` : ''}
+      </span>
+    </div>
+  )
+}
+
+function BenchmarkRows({ sectorVal, benchmarks, period }: {
   sectorVal:  number | null
-  sectorName: string
   benchmarks: Benchmark[]
   period:     Period
 }) {
+  const [expanded, setExpanded] = useState(false)
   if (!benchmarks.length) return null
-  const allVals = [sectorVal ?? 0, ...benchmarks.map(b => getPeriodValue(b, period) ?? 0)]
-  const absMax  = Math.max(...allVals.map(Math.abs), 0.1)
 
-  const Row = ({ label, val, bold, alpha }: {
-    label: string; val: number | null; bold?: boolean; alpha?: number | null
-  }) => {
-    const isPos = val !== null && val >= 0
-    const w = `${Math.min((Math.abs(val ?? 0) / absMax) * 44, 44)}%`
-    return (
-      <div className={`flex items-center gap-2 py-1.5 ${bold ? 'font-semibold' : ''}`}>
-        <span className={`text-[12px] w-28 shrink-0 truncate ${bold ? 'text-slate-800 dark:text-slate-200' : 'text-slate-500 dark:text-slate-400'}`}>
-          {label}
-        </span>
-        <div className="flex-1 relative h-4 flex items-center">
-          <div className="absolute inset-y-0 left-1/2 w-px bg-slate-100 dark:bg-white/10" />
-          {val !== null && (
-            <div
-              className={`absolute h-2.5 rounded-sm ${
-                bold ? (isPos ? 'bg-emerald-500' : 'bg-rose-500') : (isPos ? 'bg-emerald-200' : 'bg-rose-200')
-              }`}
-              style={{ width: w, left: isPos ? '50%' : undefined, right: isPos ? undefined : '50%' }}
-            />
-          )}
-        </div>
-        <span className={`font-mono text-[12px] w-14 text-right shrink-0 tabular-nums ${
-          val === null ? 'text-slate-300 dark:text-slate-600' : isPos ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'
-        }`}>
-          {val !== null ? `${val > 0 ? '+' : ''}${val.toFixed(1)}%` : '—'}
-        </span>
-        <span className={`text-[10px] font-bold w-12 text-right shrink-0 tabular-nums ${
-          alpha == null ? 'invisible' : alpha >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'
-        }`}>
-          {alpha != null ? `${alpha >= 0 ? '+' : ''}${alpha.toFixed(1)}%` : '0%'}
-        </span>
-      </div>
-    )
+  // Include hidden rows in the fixed, signed scale; ignore nonfinite inputs.
+  const { lead, extra, absMax } = benchmarkLayout(benchmarks, sectorVal, period)
+
+  const renderRow = (b: Benchmark) => {
+    const bVal  = getPeriodValue(b, period)
+    const alpha = sectorVal != null && bVal != null ? sectorVal - bVal : null
+    return <BenchmarkRow key={b.ticker} label={b.name} val={bVal} alpha={alpha} absMax={absMax} />
   }
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-1">
-        <span className="w-28 shrink-0" /><span className="flex-1" />
+      <div className="flex items-center gap-1.5 sm:gap-2 mb-0.5">
+        <span className="w-20 sm:w-28 shrink-0" /><span className="flex-1" />
         <span className="text-[9px] text-slate-300 dark:text-slate-600 w-14 text-right tracking-wide uppercase">Return</span>
         <span className="text-[9px] text-slate-300 dark:text-slate-600 w-12 text-right tracking-wide uppercase">Alpha</span>
       </div>
-      <Row label={`▸ ${sectorName.length > 16 ? sectorName.slice(0,15)+'…' : sectorName}`} val={sectorVal} bold />
-      <div className="my-1.5 border-t border-slate-100 dark:border-white/10" />
-      {benchmarks.map(b => {
-        const bVal  = getPeriodValue(b, period)
-        const alpha = sectorVal != null && bVal != null ? sectorVal - bVal : null
-        return <Row key={b.ticker} label={b.name} val={bVal} alpha={alpha} />
-      })}
-      <p className="text-[9px] text-slate-300 dark:text-slate-600 mt-2">Alpha = sector minus benchmark · {period}</p>
+      <BenchmarkRow label="Sector avg" val={sectorVal} absMax={absMax} bold dot />
+      <div className="my-1 border-t border-slate-100 dark:border-white/10" />
+      {lead.map(renderRow)}
+
+      {extra.length > 0 && (
+        // grid-rows 0fr → 1fr animates height without measuring; inert keeps hidden rows out of tab order.
+        <div
+          id="benchmark-more"
+          className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${
+            expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+          }`}
+          aria-hidden={!expanded}
+          {...(expanded ? {} : { inert: '' as unknown as boolean })}
+        >
+          <div className="overflow-hidden">{extra.map(renderRow)}</div>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-3 mt-1.5">
+        <p className="text-[9px] text-slate-300 dark:text-slate-600">Alpha = sector minus benchmark · {period}</p>
+        {extra.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setExpanded(v => !v)}
+            aria-expanded={expanded}
+            aria-controls="benchmark-more"
+            aria-label={expanded ? 'Show fewer benchmarks' : `Show ${extra.length} more benchmarks`}
+            className="group flex items-center gap-1.5 shrink-0 rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-white/5 hover:border-slate-300 dark:hover:border-white/30 hover:bg-slate-50 dark:hover:bg-white/10 pl-1.5 pr-2.5 py-1 text-[10px] font-bold tracking-wide text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+          >
+            <span className="flex items-center justify-center w-4 h-4 rounded-full bg-slate-100 dark:bg-white/10 group-hover:bg-slate-200 dark:group-hover:bg-white/20 transition-colors">
+              <PlusIcon size={10} className={`transition-transform duration-300 motion-reduce:transition-none ${expanded ? 'rotate-45' : ''}`} />
+            </span>
+            {expanded ? 'Less' : `${extra.length} more`}
+          </button>
+        )}
+      </div>
     </div>
   )
 }

@@ -45,7 +45,7 @@ try:
             # Wait specifically for the generated blob and enabled export.
             page.wait_for_function("!!document.querySelector('[role=dialog] img') && [...document.querySelectorAll('[role=dialog] button')].some(b=>b.textContent.includes('Download')&&!b.disabled)")
             assert sheet.evaluate('(el)=>el.contains(document.activeElement)')
-            assert page.locator('[inert]').count() == 1
+            assert page.locator('[inert]:not(#benchmark-more)').count() == 1
             buttons = sheet.get_by_role('button')
             buttons.last.focus(); page.keyboard.press('Tab')
             assert sheet.get_by_role('button', name='Close', exact=True).evaluate('(el)=>el===document.activeElement')
@@ -77,7 +77,7 @@ try:
             page.keyboard.press('Escape')
             sheet.wait_for(state='detached')
             page.wait_for_function("document.activeElement?.getAttribute('aria-label')==='Share AAPL snapshot'")
-            assert page.locator('[inert]').count() == 0
+            assert page.locator('[inert]:not(#benchmark-more)').count() == 0
             assert page.get_by_text('P/B Ratio', exact=True).is_visible()
             assert page.get_by_text('200D MA', exact=True).is_visible()
             page.keyboard.press('Escape')
@@ -124,6 +124,56 @@ try:
         page.keyboard.press('Escape')
         page.get_by_role('dialog').wait_for(state='detached')
         context.close()
+        # Sector popup polish: real DOM, keyboard, stable geometry, responsive screenshots.
+        for width in [320, 390, 768, 1440]:
+            for theme in ['light', 'dark']:
+                context = browser.new_context(viewport={'width': width, 'height': 1000}, reduced_motion='reduce')
+                page = context.new_page()
+                page.goto(origin + '/?sector' + ('&dark' if theme == 'dark' else ''))
+                toggle = page.locator('button[aria-controls="benchmark-more"]')
+                toggle.wait_for()
+                page.get_by_text('1 unavailable', exact=False).wait_for()
+                assert page.locator('[data-benchmark-row]:not(#benchmark-more [data-benchmark-row])').count() == 3
+                assert page.locator('#benchmark-more').get_attribute('inert') == ''
+                assert page.locator('#benchmark-more').get_attribute('aria-hidden') == 'true'
+                assert page.locator('#benchmark-more').evaluate('(el)=>getComputedStyle(el).transitionProperty === "none"')
+                assert page.locator('#benchmark-more button, #benchmark-more a, #benchmark-more [tabindex]').count() == 0
+                assert page.get_by_text('10↑', exact=True).is_visible()
+                assert page.get_by_text('11↓', exact=True).is_visible()
+                assert page.get_by_text('1 flat', exact=False).is_visible()
+                widths = page.locator('[data-benchmark-row="S&P 500"] [data-return-bar]').evaluate_all('(els)=>els.map(el=>el.style.width)')
+                page.screenshot(path=str(out / f'popup-{width}-{theme}-collapsed.png'), animations='disabled')
+                toggle.focus(); page.keyboard.press('Enter')
+                assert toggle.get_attribute('aria-expanded') == 'true'
+                assert page.locator('#benchmark-more').get_attribute('inert') is None
+                assert page.locator('[data-benchmark-row]:visible').count() == 7
+                assert widths == page.locator('[data-benchmark-row="S&P 500"] [data-return-bar]').evaluate_all('(els)=>els.map(el=>el.style.width)')
+                assert page.locator('[data-benchmark-row]').evaluate_all('(rows)=>rows.every(r=>r.getBoundingClientRect().right<=innerWidth)')
+                page.screenshot(path=str(out / f'popup-{width}-{theme}-expanded.png'))
+                page.keyboard.press('Space')
+                assert toggle.get_attribute('aria-expanded') == 'false'
+                assert toggle.evaluate('(el)=>el===document.activeElement')
+                # Sector identity and period transitions remount comparison state.
+                toggle.click(); page.evaluate('window.changeSector(2)')
+                assert toggle.get_attribute('aria-expanded') == 'false'
+                toggle.click()
+                page.get_by_role('button').filter(has_text='3M Avg').click()
+                page.get_by_role('button', name='1 Day', exact=True).click()
+                assert toggle.get_attribute('aria-expanded') == 'false'
+                toggle.click(); page.keyboard.press('Escape')
+                page.get_by_text('Parent closed', exact=True).wait_for()
+                page.evaluate('window.reopenSector()')
+                assert toggle.get_attribute('aria-expanded') == 'false'
+                # Missing either preferred index falls back to input order, deduped.
+                page.evaluate("window.updateSector([{ticker:'OTHER',name:'Other',quarter_pct:-4},{ticker:'^IXIC',name:'Nasdaq',quarter_pct:2},{ticker:'OTHER',name:'Duplicate',quarter_pct:1}])")
+                assert page.locator('[data-benchmark-row]').count() == 3
+                assert page.get_by_role('button', name='Show 4 more benchmarks').count() == 0
+                page.evaluate('window.updateSector([])')
+                assert page.locator('[data-benchmark-row]').count() == 0
+                page.evaluate("window.updateSector([{ticker:'ONE',name:'One',quarter_pct:0}])")
+                assert page.locator('[data-benchmark-row]').count() == 2
+                context.close()
+        print('popup: 320/390/768/1440 light/dark, 23 holdings, six benchmarks, keyboard, counts, fixed scale, fallback, resets passed')
         # Sector uses real HoldingsModal, child TickerModal and both real sheets.
         for mobile in [False, True]:
             context = browser.new_context(viewport={'width': 375 if mobile else 1280, 'height': 812 if mobile else 1000}, accept_downloads=True)
@@ -138,7 +188,7 @@ try:
             sheet = page.get_by_role('dialog')
             sheet.wait_for()
             page.wait_for_function("[...document.querySelectorAll('[role=dialog] button')].some(b=>b.textContent.includes('Download')&&!b.disabled)")
-            assert page.locator('[inert]').count() == 1
+            assert page.locator('[inert]:not(#benchmark-more)').count() == 1
             assert page.evaluate("document.body.style.position==='fixed'")
             buttons = sheet.get_by_role('button')
             buttons.last.focus(); page.keyboard.press('Tab')
@@ -158,15 +208,15 @@ try:
             page.keyboard.press('Escape')
             sheet.wait_for(state='detached')
             page.wait_for_function("document.activeElement?.getAttribute('aria-label')==='Share Technology sector snapshot'")
-            assert page.locator('[inert]').count() == 0
+            assert page.locator('[inert]:not(#benchmark-more)').count() == 0
             assert page.evaluate("document.body.style.position==='fixed'")
             row = page.get_by_role('button').filter(has_text='AAPL')
             row.focus(); page.keyboard.press('Enter')
             page.get_by_role('button', name='Share AAPL snapshot').wait_for()
-            assert page.locator('[inert]').count() == 1
+            assert page.locator('[inert]:not(#benchmark-more)').count() == 1
             page.get_by_role('button', name='Share AAPL snapshot').click()
             page.get_by_role('dialog').wait_for()
-            assert page.locator('[inert]').count() == 2
+            assert page.locator('[inert]:not(#benchmark-more)').count() == 2
             page.keyboard.press('Escape')
             page.get_by_role('dialog').wait_for(state='detached')
             page.keyboard.press('Escape')
@@ -180,7 +230,7 @@ try:
             page.evaluate('window.endSession()')
             page.get_by_text('Parent closed', exact=True).wait_for()
             assert page.get_by_role('dialog').count() == 0
-            assert page.locator('[inert]').count() == 0
+            assert page.locator('[inert]:not(#benchmark-more)').count() == 0
             assert page.evaluate("document.body.style.position==='' && document.body.style.overflow===''")
             assert not errors, errors
             context.close()
@@ -266,7 +316,7 @@ try:
                 page.keyboard.press('Escape')
                 sheet.wait_for(state='detached')
                 page.wait_for_function('(label)=>document.activeElement?.getAttribute("aria-label")===label', arg='Share '+name+' market pulse snapshot')
-                assert page.locator('[inert]').count() == 0
+                assert page.locator('[inert]:not(#benchmark-more)').count() == 0
                 assert page.evaluate("document.body.style.position==='' && document.body.style.overflow==='' && activeBlobs.size===0")
                 assert cards.all_text_contents() == original
             # Full session teardown during a pending render releases locks/URLs.
@@ -277,7 +327,7 @@ try:
             page.evaluate('window.endSession()')
             page.get_by_text('Parent closed', exact=True).wait_for()
             page.wait_for_timeout(450)
-            assert page.get_by_role('dialog').count() == 0 and page.locator('[inert]').count() == 0
+            assert page.get_by_role('dialog').count() == 0 and page.locator('[inert]:not(#benchmark-more)').count() == 0
             assert page.evaluate("document.body.style.position==='' && document.body.style.overflow==='' && activeBlobs.size===0")
             assert not [u for u in requests if '/api/' in u], requests
             assert not errors, errors
