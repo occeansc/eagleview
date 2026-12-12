@@ -124,6 +124,43 @@ try:
         page.keyboard.press('Escape')
         page.get_by_role('dialog').wait_for(state='detached')
         context.close()
+        # Shared display cap exercised through both real components, not source matching.
+        for target in ['sector&header', 'card']:
+            context = browser.new_context()
+            page = context.new_page()
+            page.goto(origin + '/?' + target)
+            page.wait_for_function('!!window.patchSector')
+            for value, expected in [(5, '5'), (499, '499'), (500, '500'), (501, '500+'), (1565, '500+')]:
+                page.evaluate('(streak)=>window.patchSector({streak})', value)
+                page.get_by_text(expected + (' syncs' if target.startswith('sector') else ''), exact=True).wait_for()
+                assert page.evaluate('document.body.textContent.includes("1565")') is False
+            context.close()
+        for width in [320, 390, 768, 1440]:
+            for theme in ['light', 'dark']:
+                context = browser.new_context(viewport={'width': width, 'height': 1000}, reduced_motion='reduce')
+                page = context.new_page()
+                page.goto(origin + '/?sector&header' + ('&dark' if theme == 'dark' else ''))
+                page.get_by_text('33↑', exact=True).wait_for()
+                page.get_by_text('0↓', exact=True).wait_for()
+                for badges in [0, 1, 2]:
+                    page.evaluate('(n)=>window.patchSector({name:"Semiconductors",stock_count:33,streak:n?1565:0,prev_quarter_pct:n===2?22.82:null,breadth_3m:100})', badges)
+                    assert page.locator('[data-testid="sector-header-badges"] > span').count() == badges
+                    for value in [24.62, 123456.78, -123456.78]:
+                        page.evaluate('(quarter_pct)=>window.patchSector({quarter_pct})', value)
+                        row = page.locator('[data-testid="sector-return-breadth"]')
+                        assert row.evaluate('(el)=>el.scrollWidth<=el.clientWidth'), (width, theme, badges, value)
+                        assert page.locator('[data-testid="sector-header-breadth"]').evaluate('(el)=>el.offsetWidth===104')
+                        assert row.evaluate('(el)=>{const pill=el.firstElementChild.getBoundingClientRect(),breadth=el.lastElementChild.getBoundingClientRect(); return breadth.top>=pill.bottom || breadth.left>=pill.right}'), 'Breadth must wrap, never overlap the return'
+                        assert page.locator('[data-testid="sector-header-badges"]').evaluate('(el)=>el.getBoundingClientRect().top>=el.previousElementSibling.getBoundingClientRect().bottom')
+                        if badges == 2 and value == -123456.78:
+                            page.screenshot(path=str(out / f'header-long-{width}-{theme}.png'), animations='disabled')
+                        toggle = page.locator('button[aria-controls="benchmark-more"]')
+                        toggle.click(); assert toggle.get_attribute('aria-expanded') == 'true'
+                        toggle.click(); assert toggle.get_attribute('aria-expanded') == 'false'
+                page.evaluate('window.patchSector({quarter_pct:24.62})')
+                page.screenshot(path=str(out / f'header-{width}-{theme}.png'), animations='disabled')
+                context.close()
+        print('Header: both real streak consumers, cap boundaries, 33/0 breadth, 0/1/2 badges, signed long returns, four widths and two themes passed')
         # Sector popup polish: real DOM, keyboard, stable geometry, responsive screenshots.
         for width in [320, 390, 768, 1440]:
             for theme in ['light', 'dark']:

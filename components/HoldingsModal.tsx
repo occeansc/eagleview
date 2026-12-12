@@ -6,7 +6,7 @@ import { useModalScrollLock, useDialogFocus } from '@/lib/modalScroll'
 import { createPortal } from 'react-dom'
 import {
   SectorHolding, Sector, Benchmark, Period,
-  getPeriodValue, getMomentumDelta, getBreadth, getRankChange, formatPrice, PERIOD_LABELS,
+  getPeriodValue, getMomentumDelta, getBreadth, getRankChange, formatPrice, formatStreak, PERIOD_LABELS,
 } from '@/lib/types'
 import { getSupabaseClient } from '@/lib/supabase'
 import { benchmarkLayout, holdingBreadth, finiteReturn } from '@/lib/holdingsComparison'
@@ -178,11 +178,12 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
               {sector.name}
             </h2>
 
-            {/* Return pill — click to change period */}
-            <div className="relative w-fit mb-3">
+            {/* Breadth wraps below a long return rather than squeezing either read. */}
+            <div data-testid="sector-return-breadth" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3 mb-3">
+            <div className="relative w-fit min-w-0 max-w-full">
               <button
                 onClick={() => setDropdownOpen(dropdownOpen === 'return' ? null : 'return')}
-                className="flex items-baseline gap-2.5 bg-white/80 dark:bg-slate-900/80 hover:bg-white dark:hover:bg-slate-900 border border-slate-100 dark:border-white/10 hover:border-slate-200 dark:hover:border-white/20 rounded-[14px] px-4 py-2.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.04)] transition-colors"
+                className="flex flex-wrap max-w-full items-baseline gap-2.5 bg-white/80 dark:bg-slate-900/80 hover:bg-white dark:hover:bg-slate-900 border border-slate-100 dark:border-white/10 hover:border-slate-200 dark:hover:border-white/20 rounded-[14px] px-4 py-2.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.04)] transition-colors"
               >
                 <span className={`font-mono text-[28px] font-bold leading-none tabular-nums ${pctClass}`}>
                   {sectorVal !== null ? `${sectorVal > 0 ? '+' : ''}${sectorVal.toFixed(2)}%` : '—'}
@@ -197,8 +198,37 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
               )}
             </div>
 
-            {/* Badges row */}
-            <div className="flex items-center gap-2 flex-wrap">
+              {!loading && holdings.length > 0 && (
+                <span data-testid="sector-header-breadth" className="ml-auto w-[104px] shrink-0 flex flex-col gap-1.5 text-[12px]">
+                  <span className="flex items-baseline justify-between text-[15px] font-bold tabular-nums leading-none">
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">{posCount}↑</span>
+                    {' '}
+                    <span className="text-rose-500 dark:text-rose-400 font-bold">{counts.down}↓</span>
+
+                  </span>
+                  {/* Up/down split — the breadth read at a glance */}
+                  <span
+                    aria-hidden="true"
+                    data-testid="holding-breadth"
+                    className="flex h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
+                  >
+                    <span
+                      className="h-full bg-emerald-400 dark:bg-emerald-400/80"
+                      style={{ width: `${(posCount / holdings.length) * 100}%` }}
+                    />
+                    <span className="h-full bg-rose-400 dark:bg-rose-400/80" style={{ width: `${counts.down / holdings.length * 100}%` }} />
+                  </span>
+                  <span className="text-[10px] font-semibold tracking-wide text-slate-400 dark:text-slate-500 leading-none">
+                    {breadth !== null ? `${breadth}% breadth` : 'Breadth unavailable'}
+                  </span>
+                  {counts.flat > 0 && <span className="text-[10px] text-slate-400">{counts.flat} flat</span>}
+                  {counts.unknown > 0 && <span className="text-[10px] text-slate-400">{counts.unknown} unavailable</span>}
+                </span>
+              )}
+            </div>
+
+            {/* Badges keep their own row regardless of breadth or badge count. */}
+            <div data-testid="sector-header-badges" className="flex items-center gap-2 flex-wrap">
               {momentumDelta !== null && (
                 <span className={`flex items-center font-bold tracking-[0.06em] text-[9px] uppercase px-2.5 py-1.5 rounded-[8px] border ${
                   momentumDelta > 0
@@ -213,33 +243,7 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
               )}
               {streak >= 5 && (
                 <span className="flex items-center gap-1 px-2.5 py-1.5 font-bold uppercase rounded-[8px] bg-orange-50 dark:bg-orange-500/10 border border-orange-100 dark:border-orange-500/25 text-[9px] text-orange-600 dark:text-orange-400 tracking-wide">
-                  <ZapIcon size={10} /> {streak} syncs
-                </span>
-              )}
-              {!loading && holdings.length > 0 && (
-                <span className="ml-auto flex flex-col items-end gap-1.5 text-[12px]">
-                  <span>
-                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">{posCount}↑</span>
-                    {' '}
-                    <span className="text-rose-500 dark:text-rose-400 font-bold">{counts.down}↓</span>
-                    {counts.flat > 0 && <span className="text-slate-400"> · {counts.flat} flat</span>}
-                    {counts.unknown > 0 && <span className="text-slate-400"> · {counts.unknown} unavailable</span>}
-                    {breadth !== null && (
-                      <span className="text-slate-400 dark:text-slate-500 text-[11px]"> · {breadth}% breadth</span>
-                    )}
-                  </span>
-                  {/* Up/down split — the breadth read at a glance */}
-                  <span
-                    aria-hidden="true"
-                    data-testid="holding-breadth"
-                    className="flex h-1 w-full min-w-[88px] overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"
-                  >
-                    <span
-                      className="h-full bg-emerald-400 dark:bg-emerald-400/80"
-                      style={{ width: `${(posCount / holdings.length) * 100}%` }}
-                    />
-                    <span className="h-full bg-rose-400 dark:bg-rose-400/80" style={{ width: `${counts.down / holdings.length * 100}%` }} />
-                  </span>
+                  <ZapIcon size={10} /> {formatStreak(streak)} syncs
                 </span>
               )}
             </div>

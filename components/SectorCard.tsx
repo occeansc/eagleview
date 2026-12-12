@@ -2,7 +2,7 @@
 
 import {
   Sector, Period, ScorecardLevel, SectorSnapshot,
-  getPeriodValue, getRankChange, getBreadth,
+  getPeriodValue, getRankChange, getBreadth, formatStreak,
 } from '@/lib/types'
 import { ZapIcon, AwardIcon, FlameIcon, TrendingUpIcon, TrendingDownIcon } from './Icons'
 import Sparkline from './Sparkline'
@@ -123,7 +123,7 @@ export default function SectorCard({
             )}
             {streak >= 5 && !scorecard && (
               <span className="flex items-center gap-[2px] text-[9px] font-bold text-orange-500/80">
-                <ZapIcon size={10} /> {streak}
+                <ZapIcon size={10} /> {formatStreak(streak)}
               </span>
             )}
           </div>

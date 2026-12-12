@@ -213,6 +213,14 @@ export function computeRegime(sectors: Sector[]): RegimeType {
   return 'mixed'
 }
 
+// Display only: stored streaks, scoring and badge thresholds stay uncapped.
+export const STREAK_DISPLAY_CAP = 500
+
+export function formatStreak(streak: number | null | undefined): string {
+  if (typeof streak !== 'number' || !Number.isFinite(streak) || streak < 0) return '—'
+  return streak > STREAK_DISPLAY_CAP ? `${STREAK_DISPLAY_CAP}+` : String(streak)
+}
+
 // ─── Price formatting ─────────────────────────────────────────────────────────
 
 export function formatPrice(price: number | null): string {
