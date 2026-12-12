@@ -6,7 +6,7 @@ import { useModalScrollLock, useDialogFocus } from '@/lib/modalScroll'
 import { createPortal } from 'react-dom'
 import {
   SectorHolding, Sector, Benchmark, Period,
-  getPeriodValue, getMomentumDelta, getBreadth, getRankChange, formatPrice, formatStreak, PERIOD_LABELS,
+  getPeriodValue, getMomentumDelta, getBreadth, getRankChange, formatPrice, formatStreak, formatSigned, PERIOD_LABELS,
 } from '@/lib/types'
 import { getSupabaseClient } from '@/lib/supabase'
 import { benchmarkLayout, holdingBreadth, finiteReturn } from '@/lib/holdingsComparison'
@@ -89,8 +89,8 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
   useModalScrollLock()
   useDialogFocus(overlayRef, !shareOpen && !selectedTicker)
 
-  const sectorVal     = getPeriodValue(sector, localPeriod)
-  const momentumDelta = getMomentumDelta(sector, localPeriod)
+  const sectorVal     = finiteReturn(getPeriodValue(sector, localPeriod))
+  const momentumDelta = getMomentumDelta(sector, localPeriod, false)
   const storedBreadth = getBreadth(sector, localPeriod)
   const breadth = storedBreadth !== null && Number.isFinite(storedBreadth) && storedBreadth >= 0 && storedBreadth <= 100 ? storedBreadth : null
   const rankChange    = getRankChange(sector, localPeriod)
@@ -186,7 +186,7 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
                 className="flex flex-wrap max-w-full items-baseline gap-2.5 bg-white/80 dark:bg-slate-900/80 hover:bg-white dark:hover:bg-slate-900 border border-slate-100 dark:border-white/10 hover:border-slate-200 dark:hover:border-white/20 rounded-[14px] px-4 py-2.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.04)] transition-colors"
               >
                 <span className={`font-mono text-[28px] font-bold leading-none tabular-nums ${pctClass}`}>
-                  {sectorVal !== null ? `${sectorVal > 0 ? '+' : ''}${sectorVal.toFixed(2)}%` : '—'}
+                  {sectorVal !== null ? formatSigned(sectorVal, 2, '%') : '—'}
                 </span>
                 <span className="text-[10px] uppercase font-bold tracking-[0.08em] text-slate-400 dark:text-slate-500 shrink-0 flex items-center gap-1">
                   {localPeriod} Avg
@@ -221,7 +221,7 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
                     <span className="h-full bg-rose-400 dark:bg-rose-400/80" style={{ width: `${counts.down / holdings.length * 100}%` }} />
                   </span>
                   <span
-                    className="whitespace-nowrap text-[10px] font-semibold tracking-wide text-slate-400 dark:text-slate-500 leading-none"
+                    className="whitespace-nowrap text-center text-[10px] font-semibold tracking-wide text-slate-400 dark:text-slate-500 leading-none"
                     role="group"
                     title={counts.unknown > 0 ? `${counts.unknown} ${counts.unknown === 1 ? 'asset has' : 'assets have'} no data for this period` : undefined}
                     aria-label={counts.unknown > 0 ? `${breadth !== null ? `${breadth}% breadth` : 'Breadth n/a'}; ${counts.unknown} ${counts.unknown === 1 ? 'asset has' : 'assets have'} no data for this period` : undefined}
@@ -236,14 +236,15 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
             <div data-testid="sector-header-badges" className="flex items-center gap-2 flex-wrap">
               {momentumDelta !== null && (
                 <span className={`flex items-center font-bold tracking-[0.06em] text-[9px] uppercase px-2.5 py-1.5 rounded-[8px] border ${
-                  momentumDelta > 0
+                  momentumDelta >= 0.05
                     ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/25'
-                    : momentumDelta < 0
+                    : momentumDelta <= -0.05
                     ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-500/25'
                     : 'bg-slate-50 dark:bg-white/5 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/20'
                 }`}>
-                  {momentumDelta > 0 ? 'Mom Up ↑' : momentumDelta < 0 ? 'Mom Down ↓' : 'Flat'}{' '}
-                  {momentumDelta > 0 ? '+' : ''}{momentumDelta.toFixed(1)}%
+                  {Math.abs(momentumDelta) < 0.05
+                    ? 'Mom Flat'
+                    : `${momentumDelta > 0 ? 'Mom Up ↑' : 'Mom Down ↓'} ${formatSigned(momentumDelta, 1, '%')}`}
                 </span>
               )}
               {streak >= 5 && (
@@ -343,7 +344,7 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
                       <span className={`font-mono text-[13px] font-bold w-14 text-right shrink-0 tabular-nums ${
                         val === null ? 'text-slate-300 dark:text-slate-600' : isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'
                       }`}>
-                        {val !== null ? `${isPos ? '+' : ''}${val.toFixed(1)}%` : '—'}
+                        {val !== null ? formatSigned(val, 1, '%') : '—'}
                       </span>
                     </div>
                   )
@@ -453,12 +454,12 @@ function BenchmarkRow({ label, val, absMax, bold, alpha, dot }: {
       <span className={`font-mono text-[12px] w-14 text-right shrink-0 tabular-nums ${
         val === null ? 'text-slate-300 dark:text-slate-600' : isPos ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'
       }`}>
-        {val !== null ? `${val > 0 ? '+' : ''}${val.toFixed(1)}%` : '—'}
+        {val !== null ? formatSigned(val, 1, '%') : '—'}
       </span>
       <span className={`text-[10px] font-bold w-12 text-right shrink-0 tabular-nums ${
         alpha == null ? 'invisible' : alpha >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'
       }`}>
-        {alpha != null ? `${alpha >= 0 ? '+' : ''}${alpha.toFixed(1)}pp` : ''}
+        {alpha != null ? formatSigned(alpha, 1, 'pp') : ''}
       </span>
     </div>
   )

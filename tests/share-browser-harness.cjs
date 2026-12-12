@@ -31,7 +31,7 @@ function req(name, from='') {
   factories[id](n=>req(n,id),module,module.exports); return module.exports;
 }
 window.renderSnapshot = req('lib/shareSnapshot.ts').renderSnapshot;
-const holding = {id:1,sector_id:1,ticker:'AAPL',company_name:'Apple Inc. · Browser fixture',price:100,day_pct:1,week_pct:2,month_pct:3,quarter_pct:4,half_year_pct:5,ytd_pct:6,year_pct:7,five_year_pct:8};
+const holding = {id:1,sector_id:1,ticker:'AAPL',company_name:'Apple Inc. · Browser fixture',price:100,day_pct:1,week_pct:2,month_pct:3,quarter_pct:new URLSearchParams(location.search).has('holdingReturn')?Number(new URLSearchParams(location.search).get('holdingReturn')):4,half_year_pct:5,ytd_pct:6,year_pct:7,five_year_pct:8};
 const sector={...holding,name:'Technology',stock_count:23,updated_at:'2026-07-22T14:35:00Z',quarter_pct:24.62,half_year_pct:null,five_year_pct:812.4,quarter_rank:2,quarter_rank_change:5,prev_quarter_pct:22.82,breadth_3m:67};
 const pulse=['DX-Y.NYB','BTC-USD','EFA','^DJI','^IXIC','^GSPC'].map((ticker,i)=>({...holding,ticker,name:ticker,price:[103.45,102345.67,98.10,44123,20123.4,6123.45][i],updated_at: i===0?null:'2026-07-22T14:35:00Z',day_pct:1+i,week_pct:-2-i,half_year_pct:null,five_year_pct:812.4+i}));
 window.endSession=()=>{};

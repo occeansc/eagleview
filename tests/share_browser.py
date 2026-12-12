@@ -201,6 +201,7 @@ try:
                         if max(up, flat, down) <= 33 and flat <= 1:
                             assert geometry['width'] == 104, geometry
                         caption = block.locator(':scope > span').last
+                        assert caption.evaluate('''el=>{const range=document.createRange();range.selectNodeContents(el);const t=range.getBoundingClientRect(),b=el.previousElementSibling.getBoundingClientRect();return Math.abs((t.left+t.right-b.left-b.right)/2)<1}'''), 'Caption text midpoint must match bar midpoint'
                         base = 'Breadth n/a' if not up + flat + down else '67%'
                         expected = base + (f' · {missing} n/a' if missing else ' breadth')
                         assert caption.inner_text() == expected
@@ -226,6 +227,37 @@ try:
                             page.screenshot(path=str(out / f'inline-{width}-{theme}-{value}-missing{missing}.png'), animations='disabled')
                 context.close()
         print('Inline flat: 8 population cases × 3 titles/returns × 4 widths × 2 themes; count top alignment, exactly three 41px rows, accessible integrated missing caption, neutral ratios, title/pill/count non-overlap passed')
+        # Signed formatting and symmetric raw momentum boundaries, actual components.
+        for theme in ['light', 'dark']:
+            context = browser.new_context(viewport={'width':390,'height':1000}, reduced_motion='reduce')
+            page = context.new_page()
+            page.goto(origin + '/?sector&holdingReturn=-0.04' + ('&dark' if theme == 'dark' else ''))
+            page.locator('[data-benchmark-row]').first.wait_for()
+            asset = page.get_by_role('button').filter(has_text='AAPL').first
+            assert '0.0%' in asset.inner_text() and '−0.0%' not in asset.inner_text()
+            assert '−12.0%' in page.get_by_role('button').filter(has_text='DOWN').first.inner_text()
+            page.evaluate("window.updateSector([{ticker:'^GSPC',name:'S&P 500',quarter_pct:-0.15},{ticker:'^IXIC',name:'Nasdaq',quarter_pct:0.15}])")
+            assert '−0.2%' in page.locator('[data-benchmark-row="S&P 500"]').inner_text()
+            assert '+0.2%' in page.locator('[data-benchmark-row="Nasdaq"]').inner_text()
+            for value, text in [(-0.004,'0.00%'),(0.004,'0.00%'),(-0.005,'−0.01%'),(0.005,'+0.01%'),(-0.02,'−0.02%')]:
+                page.evaluate('(v)=>window.patchSector({quarter_pct:v,prev_quarter_pct:null})', value)
+                assert text in page.locator('[data-testid="sector-return-breadth"] button').inner_text()
+                if value == -0.02:
+                    assert '0.0%' in page.locator('[data-benchmark-row="Sector avg"]').inner_text()
+            for value in [-0.051,-0.05,-0.049,0,0.049,0.05,0.051]:
+                page.evaluate('(v)=>window.patchSector({quarter_pct:v,prev_quarter_pct:0,streak:0})',value)
+                badge = page.locator('[data-testid="sector-header-badges"] > span')
+                flat = abs(value)<0.05
+                expected = 'Mom Flat' if flat else ('Mom Down ↓ −0.1%' if value<0 else 'Mom Up ↑ +0.1%')
+                assert (badge.text_content() or '').strip() == expected, (value,badge.text_content())
+                classes = badge.get_attribute('class') or ''
+                assert ('text-slate-600' if flat else 'text-rose-800' if value<0 else 'text-emerald-800') in classes
+                page.screenshot(path=str(out / f'signed-{theme}-{value}.png'),animations='disabled')
+            page.evaluate('window.patchSector({quarter_pct:Infinity,prev_quarter_pct:0})')
+            assert '—' in page.locator('[data-testid="sector-return-breadth"] button').inner_text()
+            assert page.locator('[data-testid="sector-header-badges"] > span').count() == 0
+            context.close()
+        print('Signed polish: true minus across popup/benchmark/list, zero suppression at both precisions, original row precision, symmetric strict momentum boundaries and matching colors passed')
         # Sector popup polish: real DOM, keyboard, stable geometry, responsive screenshots.
         for width in [320, 390, 768, 1440]:
             for theme in ['light', 'dark']:

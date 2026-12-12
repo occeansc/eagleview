@@ -154,7 +154,7 @@ export function getBreadth(s: Sector, period: Period): number | null {
   }
 }
 
-export function getMomentumDelta(s: Sector, period: Period): number | null {
+export function getMomentumDelta(s: Sector, period: Period, rounded = true): number | null {
   let curr: number | null = null
   let prev: number | null = null
   switch (period) {
@@ -168,6 +168,11 @@ export function getMomentumDelta(s: Sector, period: Period): number | null {
     case '5Y':  curr = s.five_year_pct; prev = s.prev_five_year_pct; break
   }
   if (curr === null || prev === null) return null
+  // Popup classification needs the unrounded delta; existing consumers retain rounding.
+  if (!rounded) {
+    const delta = curr - prev
+    return Number.isFinite(curr) && Number.isFinite(prev) && Number.isFinite(delta) ? delta : null
+  }
   return Math.round((curr - prev) * 10) / 10
 }
 
@@ -211,6 +216,18 @@ export function computeRegime(sectors: Sector[]): RegimeType {
   if (growthCount >= 4)    return 'risk-on'
   if (defensiveCount >= 4) return 'risk-off'
   return 'mixed'
+}
+
+/** "+1.4%" / "−0.3%" with a true minus sign; a value that rounds to zero carries no sign ("0.0%"). */
+export function formatSigned(v: number | null | undefined, digits = 2, suffix = ''): string {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return '—'
+  // Decimal half-expand rounding avoids toFixed's binary midpoint asymmetry.
+  // No multiplication by 10**digits: finite extremes must not overflow.
+  const body = new Intl.NumberFormat('en-US', {
+    useGrouping: false, minimumFractionDigits: digits, maximumFractionDigits: digits,
+  }).format(Math.abs(v))
+  const sign = Number(body) === 0 ? '' : v < 0 ? '−' : '+'
+  return `${sign}${body}${suffix}`
 }
 
 // Display only: stored streaks, scoring and badge thresholds stay uncapped.
