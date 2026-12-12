@@ -201,10 +201,10 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
               {/* Keep the normal 104px read; only wide count populations grow, then wrap with the pill. */}
               {!loading && holdings.length > 0 && (
                 <span data-testid="sector-header-breadth" className="ml-auto w-fit min-w-[104px] shrink-0 flex flex-col gap-1.5 text-[12px]">
-                  <span className="flex items-center justify-between gap-x-1 text-[15px] font-bold tabular-nums leading-none">
+                  <span className="flex items-center justify-between gap-x-1 text-[13px] font-bold tabular-nums leading-none">
                     <span className="text-emerald-600 dark:text-emerald-400 font-bold">{posCount}↑</span>
                     {counts.flat > 0 && (
-                      <span className="text-[10px] leading-[15px] font-semibold tracking-wide whitespace-nowrap text-slate-400 dark:text-slate-500">{counts.flat} flat</span>
+                      <span className="text-[10px] leading-[13px] font-semibold tracking-wide whitespace-nowrap text-slate-400 dark:text-slate-500">{counts.flat} flat</span>
                     )}
                     <span className="text-rose-500 dark:text-rose-400 font-bold">{counts.down}↓</span>
                   </span>
@@ -220,10 +220,14 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
                     />
                     <span className="h-full bg-rose-400 dark:bg-rose-400/80" style={{ width: `${counts.down / holdings.length * 100}%` }} />
                   </span>
-                  <span className="text-[10px] font-semibold tracking-wide text-slate-400 dark:text-slate-500 leading-none">
-                    {breadth !== null ? `${breadth}% breadth` : 'Breadth unavailable'}
+                  <span
+                    className="whitespace-nowrap text-[10px] font-semibold tracking-wide text-slate-400 dark:text-slate-500 leading-none"
+                    role="group"
+                    title={counts.unknown > 0 ? `${counts.unknown} ${counts.unknown === 1 ? 'asset has' : 'assets have'} no data for this period` : undefined}
+                    aria-label={counts.unknown > 0 ? `${breadth !== null ? `${breadth}% breadth` : 'Breadth n/a'}; ${counts.unknown} ${counts.unknown === 1 ? 'asset has' : 'assets have'} no data for this period` : undefined}
+                  >
+                    {breadth !== null ? `${breadth}%${counts.unknown > 0 ? ` · ${counts.unknown} n/a` : ' breadth'}` : `Breadth n/a${counts.unknown > 0 ? ` · ${counts.unknown} n/a` : ''}`}
                   </span>
-                  {counts.unknown > 0 && <span className="text-[10px] text-slate-400">{counts.unknown} unavailable</span>}
                 </span>
               )}
             </div>

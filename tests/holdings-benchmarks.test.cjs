@@ -36,3 +36,15 @@ test('breadth counts positive, negative, flat and unavailable independently, nev
   assert.deepEqual(holdingBreadth([b('up', 3), b('down', -1), b('flat', 0), b('unknown', null), b('bad', NaN), b('inf', Infinity)], '3M'), {up:1,down:1,flat:1,unknown:3})
   assert.deepEqual(holdingBreadth([], '3M'), {up:0,down:0,flat:0,unknown:0})
 })
+
+test('sector header breadth block never exceeds three lines', () => {
+  const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'components/HoldingsModal.tsx'), 'utf8')
+  const start = source.indexOf('data-testid="sector-header-breadth"')
+  const end = source.indexOf('Badges keep their own row')
+  assert.ok(start > 0 && end > start, 'breadth block found')
+  const m = [source.slice(start, end)]
+  // counts row, bar, caption — unavailable/flat are folded into those, never a fourth line.
+  assert.doesNotMatch(m[0], /\{counts\.unknown\} unavailable/)
+  assert.match(m[0], /text-\[13px\] font-bold/)
+  assert.match(m[0], /n\/a/)
+})
