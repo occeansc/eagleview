@@ -10,6 +10,7 @@ import {
 } from '@/lib/types'
 import { getSupabaseClient } from '@/lib/supabase'
 import { benchmarkLayout, holdingBreadth, finiteReturn } from '@/lib/holdingsComparison'
+import { useHorizontalSwipe } from '@/lib/swipe'
 import { CloseIcon, ZapIcon, ChevronDownIcon, ShareIcon, PlusIcon } from './Icons'
 import TickerModal from './TickerModal'
 
@@ -49,14 +50,19 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
   const [dropdownOpen, setDropdownOpen] = useState<'return' | 'ranked' | null>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const tickerTriggerRef = useRef<HTMLElement | null>(null)
+  const sheetRef         = useRef<HTMLDivElement>(null)
+  const lastViewedRef    = useRef<string | null>(null)   // swipe left from the sector view returns to the last asset you looked at
   const scrollRef   = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    let active = true
+    setHoldings([]); setLoading(true); setSelectedTicker(null); lastViewedRef.current = null
     getSupabaseClient()
       .from('sector_holdings')
       .select('*')
       .eq('sector_id', sector.id)
-      .then(({ data }) => { setHoldings(data ?? []); setLoading(false) })
+      .then(({ data }) => { if (active) { setHoldings(data ?? []); setLoading(false) } })
+    return () => { active = false }
   }, [sector.id])
 
   // While the share sheet is open the popup behind it is inert (no focus, no clicks).
@@ -124,11 +130,50 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
                    : pos            ? 'bg-emerald-300/50 dark:bg-emerald-400/50'
                    :                  'bg-rose-300/50 dark:bg-rose-400/50'
 
-  const sorted = [...holdings].sort((a, b) =>
+  const sorted = holdings.filter((h, i, all) => all.findIndex(other => other.ticker === h.ticker) === i).sort((a, b) =>
     (getPeriodValue(b, localPeriod) ?? -Infinity) - (getPeriodValue(a, localPeriod) ?? -Infinity)
   )
   const counts = holdingBreadth(holdings, localPeriod)
   const posCount = counts.up
+
+  // ── Sector ⇄ asset navigation ──────────────────────────────────────────────
+  // The pages are: sector view, then every asset in the ranked order shown below.
+  const selectedIndex = selectedTicker ? sorted.findIndex(h => h.ticker === selectedTicker.ticker) : -1
+  const rowFor = (id: number) => overlayRef.current?.querySelector<HTMLElement>(`[data-holding-id="${id}"]`) ?? null
+  const showAsset = (i: number) => {
+    const h = sorted[i]
+    if (!h) return
+    lastViewedRef.current = h.ticker
+    tickerTriggerRef.current = rowFor(h.id) ?? tickerTriggerRef.current
+    setSelectedTicker(h)
+  }
+  // From the sector view a left swipe opens the asset you last looked at (the top-ranked one the first time).
+  useHorizontalSwipe(
+    sheetRef,
+    { onLeft: () => showAsset(Math.max(0, sorted.findIndex(h => h.ticker === lastViewedRef.current))) },
+    !loading && sorted.length > 0 && !shareOpen && !selectedTicker,
+  )
+
+  useEffect(() => {
+    if (loading || shareOpen || selectedTicker || !sorted.length) return
+    const sheet = sheetRef.current
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (e.key !== 'ArrowRight' || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !target || !sheet?.contains(target)) return
+      if (target.closest('input, textarea, select, button, [contenteditable], [data-no-swipe]')) return
+      e.preventDefault()
+      showAsset(Math.max(0, sorted.findIndex(h => h.ticker === lastViewedRef.current)))
+    }
+    sheet?.addEventListener('keydown', onKey)
+    return () => sheet?.removeEventListener('keydown', onKey)
+  })
+
+  useEffect(() => {
+    if (!selectedTicker || loading) return
+    const fresh = sorted.find(h => h.ticker === selectedTicker.ticker)
+    if (!fresh) setSelectedTicker(null)
+    else if (fresh !== selectedTicker) setSelectedTicker(fresh)
+  }, [holdings, selectedTicker, loading])
 
   return (
     <>
@@ -142,6 +187,8 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
     >
       {/* Sheet / card */}
       <div
+        ref={sheetRef}
+        role="dialog" aria-modal={!selectedTicker && !shareOpen || undefined} aria-label={`${sector.name} sector`}
         className="modal-sheet w-full sm:max-w-xl sm:rounded-[28px] rounded-t-[28px] flex flex-col overflow-hidden"
         style={{ maxHeight: 'min(92vh, 760px)' }}
         onMouseDown={e => e.stopPropagation()}
@@ -257,7 +304,7 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
         </div>{/* end gradient top section */}
 
         {/* ── Scrollable body ─────────────────── */}
-        <div className="overflow-y-auto flex-1 overscroll-contain bg-white dark:bg-slate-900" ref={scrollRef}>
+        <div className="overflow-y-auto flex-1 overscroll-contain bg-white dark:bg-slate-900" data-sector-scroll ref={scrollRef}>
 
           {/* vs Market */}
           <div className="px-6 pt-4 pb-3.5 bg-[#FCFCFD] dark:bg-white/[0.02] border-b border-slate-100 dark:border-white/10">
@@ -321,11 +368,12 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
                   return (
                     <div
                       key={h.id}
+                      data-holding-id={h.id}
                       role="button"
                       tabIndex={0}
-                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tickerTriggerRef.current = e.currentTarget; setSelectedTicker(h) } }}
-                      onClick={e => { tickerTriggerRef.current = e.currentTarget; setSelectedTicker(h) }}
-                      className="flex items-center gap-2 py-2 px-3 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer group"
+                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tickerTriggerRef.current = e.currentTarget; lastViewedRef.current = h.ticker; setSelectedTicker(h) } }}
+                      onClick={e => { tickerTriggerRef.current = e.currentTarget; lastViewedRef.current = h.ticker; setSelectedTicker(h) }}
+                      className="scroll-mt-14 scroll-mb-3 flex items-center gap-2 py-2 px-3 rounded-xl hover:bg-slate-50 dark:hover:bg-white/5 transition-colors cursor-pointer group"
                     >
                       <span className="text-[11px] text-slate-300 dark:text-slate-600 w-5 text-right shrink-0 font-mono tabular-nums">
                         {i + 1}
@@ -382,7 +430,21 @@ function ModalContent({ sector, period, benchmarks, onClose }: Props) {
         <TickerModal
           holding={selectedTicker}
           sectorName={sector.name}
-          onClose={() => { setSelectedTicker(null); requestAnimationFrame(() => tickerTriggerRef.current?.focus()) }}
+          pager={selectedIndex >= 0 ? {
+            index: selectedIndex,
+            total: sorted.length,
+            onPrev: selectedIndex > 0 ? () => showAsset(selectedIndex - 1) : undefined,
+            onNext: selectedIndex < sorted.length - 1 ? () => showAsset(selectedIndex + 1) : undefined,
+          } : undefined}
+          onClose={() => {
+            // Return to the row of whichever asset you ended on, not the one you opened.
+            const row = selectedTicker ? rowFor(selectedTicker.id) : null
+            if (row) tickerTriggerRef.current = row
+            setSelectedTicker(null)
+            // Two frames: the dialog's own focus-restore runs after the first and would
+            // otherwise win with the row you originally opened.
+            requestAnimationFrame(() => requestAnimationFrame(() => (tickerTriggerRef.current?.isConnected ? tickerTriggerRef.current : overlayRef.current?.querySelector<HTMLElement>('button'))?.focus()))
+          }}
         />
       )}
     </>

@@ -6,7 +6,7 @@ const ts = require('typescript')
 const root = path.resolve(__dirname, '..')
 const out = path.resolve(process.argv[2])
 fs.mkdirSync(out, { recursive: true })
-const sources = ['components/SectorCard.tsx', 'components/Sparkline.tsx', 'lib/holdingsComparison.ts', 'components/BenchmarkBar.tsx', 'components/BenchmarkShareSheet.tsx', 'components/StoredShareSheet.tsx', 'lib/benchmarkSnapshot.ts', 'components/HoldingsModal.tsx', 'components/SectorShareSheet.tsx', 'lib/sectorSnapshot.ts', 'lib/modalScroll.ts', 'components/TickerModal.tsx', 'components/ShareSheet.tsx', 'components/TickerKeyStats.tsx', 'components/ThemeProvider.tsx', 'components/Icons.tsx', 'lib/watchlist.ts', 'lib/history.ts', 'lib/shareSnapshot.ts', 'lib/types.ts', 'lib/ticker-stats.ts']
+const sources = ['components/SectorCard.tsx', 'components/Sparkline.tsx', 'lib/holdingsComparison.ts', 'components/BenchmarkBar.tsx', 'components/BenchmarkShareSheet.tsx', 'components/StoredShareSheet.tsx', 'lib/benchmarkSnapshot.ts', 'components/HoldingsModal.tsx', 'components/SectorShareSheet.tsx', 'lib/sectorSnapshot.ts', 'lib/modalScroll.ts', 'lib/swipe.ts', 'components/TickerModal.tsx', 'components/ShareSheet.tsx', 'components/TickerKeyStats.tsx', 'components/ThemeProvider.tsx', 'components/Icons.tsx', 'lib/watchlist.ts', 'lib/history.ts', 'lib/shareSnapshot.ts', 'lib/types.ts', 'lib/ticker-stats.ts']
 let bundle = 'const factories = {}, cache = {};\n'
 for (const file of sources) {
   const code = ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), { fileName: file, compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText

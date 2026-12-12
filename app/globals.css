@@ -547,3 +547,10 @@
     white-space: nowrap !important;
   }
 }
+
+/* Scoped to active modal surfaces; horizontal scroll containers stop the
+   touch-action ancestor walk and retain their native gesture handling. */
+[data-swipe-surface],
+[data-swipe-surface] * { touch-action: pan-y pinch-zoom; }
+[data-swipe-surface] [data-no-swipe],
+[data-swipe-surface] [data-no-swipe] * { touch-action: auto; }

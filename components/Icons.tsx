@@ -49,6 +49,26 @@ export function ChevronDownIcon({ size = 24, className, ...p }: IconProps) {
   )
 }
 
+export function ChevronLeftIcon({ size = 24, className, ...p }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+      className={className} {...p}>
+      <polyline points="15 6 9 12 15 18"/>
+    </svg>
+  )
+}
+
+export function ChevronRightIcon({ size = 24, className, ...p }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+      className={className} {...p}>
+      <polyline points="9 6 15 12 9 18"/>
+    </svg>
+  )
+}
+
 export function TrendingDownIcon({ size = 24, className, ...p }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none"

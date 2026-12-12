@@ -239,7 +239,7 @@ export default function StoredShareSheet({ name, kind, filenamePrefix, note, ren
 
           {/* Range + theme */}
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <div className="w-full flex items-center justify-between overflow-x-auto p-1 rounded-[12px] bg-slate-100 dark:bg-white/5">
+            <div data-no-swipe className="w-full flex items-center justify-between overflow-x-auto p-1 rounded-[12px] bg-slate-100 dark:bg-white/5">
               {SECTOR_PERIODS.map(r => (
                 <button key={r} disabled={actionBusy} onClick={() => setPeriod(r)} className={seg(r === period)} aria-pressed={r === period}>
                   {r}

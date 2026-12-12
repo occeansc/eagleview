@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import dynamic                          from 'next/dynamic'
 import { useModalScrollLock, useDialogFocus } from '@/lib/modalScroll'
+import { useHorizontalSwipe } from '@/lib/swipe'
 import { createPortal }                  from 'react-dom'
 import type { SectorHolding }            from '@/lib/types'
 import { formatPrice }                   from '@/lib/types'
-import { BookmarkIcon, CloseIcon, ShareIcon } from './Icons'
+import { BookmarkIcon, CloseIcon, ShareIcon, ChevronLeftIcon, ChevronRightIcon } from './Icons'
 import TickerKeyStats                    from './TickerKeyStats'
 import { useTheme }                      from './ThemeProvider'
 import { useWatchlist }                  from '@/lib/watchlist'
@@ -16,11 +17,22 @@ import type { TickerInfo }               from '@/app/api/ticker-info/[symbol]/ro
 // the first time someone taps Share.
 const ShareSheet = dynamic(() => import('./ShareSheet'), { ssr: false })
 
+/** Optional: lets the modal step through a list (e.g. the assets of a sector). */
+export interface TickerPager {
+  index:   number          // 0-based position in the list
+  total:   number
+  onPrev?: () => void      // absent on the first item
+  onNext?: () => void      // absent on the last item
+}
+
 interface Props {
   holding:    SectorHolding
   sectorName: string
   onClose:    () => void
+  pager?:     TickerPager
 }
+
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
 /* ── Layer 3: client-side module-level cache ────────────────────────────────
    Lives for the JS module lifetime (browser session). Shared across every
@@ -88,16 +100,22 @@ const TILES: { label: string; key: keyof SectorHolding }[] = [
 ]
 
 /* ── Component ─────────────────────────────────────────────────────────── */
-export default function TickerModal({ holding, sectorName, onClose }: Props) {
+export default function TickerModal({ holding, sectorName, onClose, pager }: Props) {
   const { theme } = useTheme()
   const isDark = theme === 'dark'
   const [mounted,  setMounted]  = useState(false)
-  const [info,     setInfo]     = useState<TickerInfo | null>(null)
-  const [loading,  setLoading]  = useState(true)
+  const [rawInfo,  setInfo]     = useState<TickerInfo | null>(null)
+  const [infoLoading, setLoading]  = useState(true)
+  const [infoTicker, setInfoTicker] = useState<string | null>(null)
+  const info = infoTicker === holding.ticker ? rawInfo : null
+  const loading = infoTicker !== holding.ticker || infoLoading
   const [shareOpen, setShareOpen] = useState(false)
   const shareTriggerRef = useRef<HTMLButtonElement>(null)
   const overlayRef              = useRef<HTMLDivElement>(null)
   const abortRef                = useRef<AbortController | null>(null)
+  const sheetRef                = useRef<HTMLDivElement>(null)
+  const contentRef              = useRef<HTMLDivElement>(null)
+  const slideRef                = useRef<'next' | 'prev' | null>(null)
   const { toggle, isPinned }    = useWatchlist()
 
   useEffect(() => { setMounted(true) }, [])
@@ -111,38 +129,75 @@ export default function TickerModal({ holding, sectorName, onClose }: Props) {
 
   /* Fetch company info — check client cache first */
   useEffect(() => {
+    let active = true
+    const controller = new AbortController()
+    abortRef.current?.abort()
+    abortRef.current = controller
     const ticker = holding.ticker
+    setInfoTicker(ticker)
     const cacheKey = `${ticker}:${CLIENT_CACHE_VERSION}`
     if (clientCache.has(cacheKey)) {
       setInfo(clientCache.get(cacheKey)!)
       setLoading(false)
-      return
+      return () => { active = false; controller.abort() }
     }
-
-    abortRef.current?.abort()
-    abortRef.current = new AbortController()
     setLoading(true)
     setInfo(null)
 
-    fetch(`/api/ticker-info/${ticker}?company=${encodeURIComponent(holding.company_name)}`, { signal: abortRef.current.signal })
+    fetch(`/api/ticker-info/${ticker}?company=${encodeURIComponent(holding.company_name)}`, { signal: controller.signal })
       .then(r => r.json())
       .then((data: TickerInfo) => {
+        if (!active) return
         clientCache.set(cacheKey, data)   // warm the module-level cache
         setInfo(data)
         setLoading(false)
       })
       .catch(err => {
-        if (err.name !== 'AbortError') setLoading(false)
+        if (active && err.name !== 'AbortError') setLoading(false)
       })
 
-    return () => { abortRef.current?.abort() }
+    return () => { active = false; controller.abort() }
+  }, [holding.ticker])
+
+  // Stepping through a list. Swipe left = next, swipe right = previous; right on
+  // the first item goes back to wherever the list came from (the sector view).
+  const goNext = () => { if (shareOpen || !pager?.onNext) return; slideRef.current = 'next'; pager.onNext() }
+  const goPrev = () => {
+    if (shareOpen || !pager) return
+    if (pager.onPrev) { slideRef.current = 'prev'; pager.onPrev() } else onClose()
+  }
+  useHorizontalSwipe(sheetRef, { onLeft: goNext, onRight: goPrev }, mounted && !!pager && !shareOpen)
+
+  // One short slide-and-fade on the content when the asset changes. Web Animations
+  // on transform/opacity only: no remount (focus stays put), no layout work.
+  useIsoLayoutEffect(() => {
+    const dir = slideRef.current
+    slideRef.current = null
+    if (!dir) return
+    const el = contentRef.current
+    el?.querySelector<HTMLElement>('[data-ticker-scroll]')?.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+    if (!el || typeof el.animate !== 'function') return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const from = dir === 'next' ? 28 : -28
+    el.animate(
+      [{ opacity: 0, transform: `translate3d(${from}px,0,0)` }, { opacity: 1, transform: 'translate3d(0,0,0)' }],
+      { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    )
   }, [holding.ticker])
 
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape' && !shareOpen) onClose() }
+    const handler = (e: KeyboardEvent) => {
+      if (shareOpen || !overlayRef.current?.contains(e.target as Node)) return
+      if (e.key === 'Escape') { onClose(); return }
+      if (!pager || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+      if (e.key === 'ArrowRight' && pager.onNext) { e.preventDefault(); goNext() }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); goPrev() }
+    }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [onClose, shareOpen])
+  })
 
   // Lock body scroll — position:fixed (not just overflow:hidden) because
   // iOS Safari can still scroll the background via touch gestures with
@@ -173,7 +228,8 @@ export default function TickerModal({ holding, sectorName, onClose }: Props) {
       style={{ zIndex: 10001 }}
       onClick={e => { if (e.target === overlayRef.current) onClose() }}
     >
-      <div className="modal-sheet w-full sm:max-w-lg sm:rounded-[28px] rounded-t-[28px] flex flex-col overflow-hidden bg-white dark:bg-slate-900">
+      <div ref={sheetRef} role="dialog" aria-modal={!shareOpen || undefined} aria-label={`${holding.ticker} asset`} className="modal-sheet w-full sm:max-w-lg sm:rounded-[28px] rounded-t-[28px] flex flex-col overflow-hidden bg-white dark:bg-slate-900">
+        <div ref={contentRef} className="flex flex-col min-h-0 flex-1">
 
         {/* ── Gradient header ── */}
         <div className="shrink-0" style={{ background: headerBg }}>
@@ -225,7 +281,7 @@ export default function TickerModal({ holding, sectorName, onClose }: Props) {
         </div>
 
         {/* ── Scrollable body ── */}
-        <div className="overflow-y-auto overscroll-contain">
+        <div data-ticker-scroll className="overflow-y-auto overscroll-contain">
 
           {/* Performance heatmap */}
           <div className="px-5 pt-5 pb-4">
@@ -335,11 +391,38 @@ export default function TickerModal({ holding, sectorName, onClose }: Props) {
           </div>
         </div>
 
+        </div>{/* end swipe-animated content */}
+
         {/* Footer */}
         <div className="px-5 py-3 border-t border-slate-100 dark:border-white/10 bg-white/90 dark:bg-slate-900/90 shrink-0 flex items-center justify-between">
-          <p className="text-[10px] text-slate-400 dark:text-slate-500">
-            Eagleview v4.6.4
-          </p>
+          {pager && pager.total > 0 ? (
+            <div className="flex items-center gap-0.5 -ml-1.5" data-testid="ticker-pager">
+              <button
+                type="button"
+                onClick={goPrev}
+                className="w-7 h-7 flex items-center justify-center rounded-full text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+                aria-label={pager.onPrev ? 'Previous asset' : 'Back to sector'}
+              >
+                <ChevronLeftIcon size={14} />
+              </button>
+              <span className="min-w-[3.25rem] text-center text-[11px] font-semibold tabular-nums text-slate-400 dark:text-slate-500" aria-live="polite">
+                {pager.index + 1} <span className="text-slate-300 dark:text-slate-600">/</span> {pager.total}
+              </span>
+              <button
+                type="button"
+                onClick={goNext}
+                disabled={shareOpen || !pager.onNext}
+                className="w-7 h-7 flex items-center justify-center rounded-full text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-400"
+                aria-label="Next asset"
+              >
+                <ChevronRightIcon size={14} />
+              </button>
+            </div>
+          ) : (
+            <p className="text-[10px] text-slate-400 dark:text-slate-500">
+              Eagleview v4.6.4
+            </p>
+          )}
           <div className="flex items-center gap-3">
             {info?.website && (
               <a
