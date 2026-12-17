@@ -318,17 +318,17 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
               {sector.name}
             </h2>
 
-            {/* Breadth wraps below a long return rather than squeezing either read. */}
-            <div data-testid="sector-return-breadth" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3 mb-3">
+            {/* Compact mobile pill leaves room for the readable 104px breadth; only extreme returns/populations wrap. */}
+            <div data-testid="sector-return-breadth" className="flex flex-wrap items-center justify-between gap-x-1 min-[375px]:gap-x-2 sm:gap-x-3 gap-y-3 mb-3">
             <div className="relative w-fit min-w-0 max-w-full">
               <button
                 onClick={() => setDropdownOpen(dropdownOpen === 'return' ? null : 'return')}
-                className="flex flex-wrap max-w-full items-baseline gap-2.5 bg-white/80 dark:bg-slate-900/80 hover:bg-white dark:hover:bg-slate-900 border border-slate-100 dark:border-white/10 hover:border-slate-200 dark:hover:border-white/20 rounded-[14px] px-4 py-2.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.04)] transition-colors"
+                className="flex flex-wrap max-w-full items-baseline gap-1 min-[375px]:gap-2 sm:gap-2.5 bg-white/80 dark:bg-slate-900/80 hover:bg-white dark:hover:bg-slate-900 border border-slate-100 dark:border-white/10 hover:border-slate-200 dark:hover:border-white/20 rounded-[14px] px-1 min-[375px]:px-2.5 sm:px-4 py-2.5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.04)] transition-colors"
               >
-                <span className={`font-mono text-[28px] font-bold leading-none tabular-nums ${pctClass}`}>
+                <span className={`font-mono text-[20px] min-[375px]:text-[24px] sm:text-[28px] font-bold leading-none tabular-nums ${pctClass}`}>
                   {sectorVal !== null ? formatSigned(sectorVal, 2, '%') : '—'}
                 </span>
-                <span className="text-[10px] uppercase font-bold tracking-[0.08em] text-slate-400 dark:text-slate-500 shrink-0 flex items-center gap-1">
+                <span className="text-[9px] min-[375px]:text-[10px] uppercase font-bold tracking-[0.08em] text-slate-400 dark:text-slate-500 shrink-0 flex items-center gap-1">
                   {localPeriod} Avg
                   <ChevronDownIcon size={14} className="text-slate-400 dark:text-slate-500" />
                 </span>
