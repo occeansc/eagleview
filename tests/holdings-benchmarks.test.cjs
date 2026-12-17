@@ -46,7 +46,8 @@ test('sector header breadth block never exceeds three lines', () => {
   // counts row, bar, caption — unavailable/flat are folded into those, never a fourth line.
   assert.doesNotMatch(m[0], /\{counts\.unknown\} unavailable/)
   assert.match(m[0], /text-\[13px\] font-bold/)
-  assert.match(m[0], /n\/a/)
+  assert.doesNotMatch(m[0], /n\/a/)
+  assert.match(source, /counts\.unknown === 0 && breadth !== null/)
 })
 
 test('signed percentages use a true minus, and a value that rounds to zero carries no sign', () => {

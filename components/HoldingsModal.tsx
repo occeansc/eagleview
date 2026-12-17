@@ -187,6 +187,9 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
   )
   const counts = holdingBreadth(holdings, localPeriod)
   const posCount = counts.up
+  // A partial population cannot support a trustworthy header breadth summary.
+  // Keep the stored aggregator's validated percentage; do not recompute it here.
+  const showBreadth = !loading && holdings.length > 0 && counts.unknown === 0 && breadth !== null
 
   // ── Sector ⇄ asset navigation ──────────────────────────────────────────────
   // The pages are: sector view, then every asset in the ranked order shown below.
@@ -339,7 +342,7 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
             </div>
 
               {/* Keep the normal 104px read; only wide count populations grow, then wrap with the pill. */}
-              {!loading && holdings.length > 0 && (
+              {showBreadth && (
                 <span data-testid="sector-header-breadth" className="ml-auto w-fit min-w-[104px] shrink-0 flex flex-col gap-1.5 text-[12px]">
                   <span className="flex items-center justify-between gap-x-1 text-[13px] font-bold tabular-nums leading-none">
                     <span className="text-emerald-600 dark:text-emerald-400 font-bold">{posCount}↑</span>
@@ -363,10 +366,8 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
                   <span
                     className="whitespace-nowrap text-center text-[10px] font-semibold tracking-wide text-slate-400 dark:text-slate-500 leading-none"
                     role="group"
-                    title={counts.unknown > 0 ? `${counts.unknown} ${counts.unknown === 1 ? 'asset has' : 'assets have'} no data for this period` : undefined}
-                    aria-label={counts.unknown > 0 ? `${breadth !== null ? `${breadth}% breadth` : 'Breadth n/a'}; ${counts.unknown} ${counts.unknown === 1 ? 'asset has' : 'assets have'} no data for this period` : undefined}
                   >
-                    {breadth !== null ? `${breadth}%${counts.unknown > 0 ? ` · ${counts.unknown} n/a` : ' breadth'}` : `Breadth n/a${counts.unknown > 0 ? ` · ${counts.unknown} n/a` : ''}`}
+                    {breadth}% breadth
                   </span>
                 </span>
               )}
@@ -456,7 +457,7 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
             ) : (
               <div className="px-3 mt-1">
                 {sorted.map((h, i) => {
-                  const val   = getPeriodValue(h, localPeriod)
+                  const val   = finiteReturn(getPeriodValue(h, localPeriod))
                   const isPos = val !== null && val >= 0
                   return (
                     <div
@@ -472,7 +473,7 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
                         {i + 1}
                       </span>
                       <span className={`font-mono text-[11px] font-bold px-1.5 py-1 rounded-[8px] shrink-0 w-12 text-center group-hover:opacity-80 transition-opacity ${
-                        isPos ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 dark:text-emerald-300' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 dark:text-rose-300'
+                        val === null ? 'bg-slate-100 dark:bg-white/5 text-slate-400 dark:text-slate-500' : isPos ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 dark:text-emerald-300' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 dark:text-rose-300'
                       }`}>
                         {h.ticker}
                       </span>

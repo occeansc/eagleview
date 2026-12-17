@@ -34,7 +34,7 @@ try:
                     page.on('pageerror',lambda error: errors.append(str(error)))
                     page.goto(origin+'/?sector&header&counts=25,0,8,0'+('&dark' if dark else ''))
                     page.locator('[data-testid="sector-header-breadth"]').wait_for()
-                    page.evaluate("window.patchSector({name:'Semiconductors',stock_count:33,quarter_pct:27.18,ytd_pct:27.18,prev_ytd_pct:28.08,prev_quarter_pct:28.08,breadth_ytd:76,breadth_3m:76,streak:1565})")
+                    page.evaluate("window.patchSector({name:'Semiconductors',stock_count:33,quarter_pct:27.18,ytd_pct:27.18,prev_ytd_pct:28.08,prev_quarter_pct:28.08,...Object.fromEntries(['1d','1w','1m','3m','6m','ytd','1y','5y'].map(p=>['breadth_'+p,76])),streak:1565})")
                     row=page.locator('[data-testid="sector-return-breadth"]')
                     row.locator('button').click()
                     row.locator('button').nth(6).click()
@@ -70,17 +70,21 @@ try:
                             assert page.locator('[data-testid="sector-header-badges"]').evaluate('(el)=>el.getBoundingClientRect().top>=el.previousElementSibling.getBoundingClientRect().bottom')
                             checks+=1
                     # Explicit missing/flat and intrinsic large-population fallback fixtures.
-                    for counts in ['10,1,11,1','333,333,333,1','0,0,0,23']:
+                    for counts in ['10,1,11,1','333,333,333,1','0,0,0,23','333,333,333,0']:
                         page.goto(origin+'/?sector&counts='+counts+('&dark' if dark else ''))
                         row.wait_for()
-                        page.locator('[data-testid="sector-header-breadth"]').wait_for()
+                        page.locator('[data-holding-id]').first.wait_for()
                         page.wait_for_timeout(220)  # Finish desktop scale entrance before DOMRect checks.
                         for badges in [0,1,2]:
                             page.evaluate('(n)=>window.patchSector({name:"Very Long Multiline Sector Title for Global Transportation Infrastructure",quarter_pct:-27.18,prev_quarter_pct:n===2?-26.28:null,streak:n?1565:0})',badges)
                             assert page.locator('[data-testid="sector-header-badges"] > span').count()==badges
                             g=row.evaluate(measure)
                             assert not g['overflow'],g
-                            assert abs(g['breadth']['height']-41)<0.01,g
+                            if counts.endswith(',0'):
+                                assert abs(g['breadth']['height']-41)<0.01,g
+                            else:
+                                assert page.locator('[data-testid="sector-header-breadth"]').count()==0
+                                assert row.locator(':scope > *').count()==1
                             checks+=1
                     assert not errors,errors
                     page.close()

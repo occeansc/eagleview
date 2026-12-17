@@ -178,6 +178,13 @@ try:
                         assert page.locator('[data-testid="sector-header-breadth"]').count() == 0
                         continue
                     block = page.locator('[data-testid="sector-header-breadth"]')
+                    if missing:
+                        page.locator('[data-holding-id]').first.wait_for()
+                        assert block.count() == 0
+                        assert page.locator('[data-testid="holding-breadth"]').count() == 0
+                        assert 'Breadth n/a' not in page.locator('[role="dialog"]').aria_snapshot()
+                        assert page.locator('[data-testid="sector-return-breadth"] > *').count() == 1
+                        continue
                     block.wait_for()
                     for name, value in [('EV', 24.62), ('Electric Vehicles and Advanced Transportation Infrastructure', 123456.78), ('Very Long Multiline Sector Title for Emerging Global Transportation and Energy Infrastructure', -123456.78)]:
                         page.evaluate('([name,quarter_pct,breadth_3m])=>window.patchSector({name,quarter_pct,breadth_3m})', [name, value, None if not up + flat + down else 67])
@@ -203,17 +210,10 @@ try:
                             assert geometry['width'] == 104, geometry
                         caption = block.locator(':scope > span').last
                         assert caption.evaluate('''el=>{const range=document.createRange();range.selectNodeContents(el);const t=range.getBoundingClientRect(),b=el.previousElementSibling.getBoundingClientRect();return Math.abs((t.left+t.right-b.left-b.right)/2)<1}'''), 'Caption text midpoint must match bar midpoint'
-                        base = 'Breadth n/a' if not up + flat + down else '67%'
-                        expected = base + (f' · {missing} n/a' if missing else ' breadth')
+                        expected = '67% breadth'
                         assert caption.inner_text() == expected
-                        if missing:
-                            description = f'{missing} ' + ('asset has' if missing == 1 else 'assets have') + ' no data for this period'
-                            assert caption.get_attribute('title') == description
-                            assert caption.get_attribute('aria-label') == ('Breadth n/a' if not up + flat + down else '67% breadth') + '; ' + description
-                            assert description in caption.aria_snapshot()
-                        else:
-                            assert caption.get_attribute('title') is None
-                            assert caption.get_attribute('aria-label') is None
+                        assert caption.get_attribute('title') is None
+                        assert caption.get_attribute('aria-label') is None
                         row = page.locator('[data-testid="sector-return-breadth"]')
                         assert row.evaluate('(el)=>el.scrollWidth<=el.clientWidth')
                         assert row.evaluate('(el)=>{const a=el.firstElementChild.getBoundingClientRect(),b=el.lastElementChild.getBoundingClientRect();return b.top>=a.bottom || b.left>=a.right}')
@@ -227,7 +227,7 @@ try:
                         if (up, flat, down, missing) in [(10, 1, 11, 0), (10, 1, 11, 1)]:
                             page.screenshot(path=str(out / f'inline-{width}-{theme}-{value}-missing{missing}.png'), animations='disabled')
                 context.close()
-        print('Inline flat: 8 population cases × 3 titles/returns × 4 widths × 2 themes; count top alignment, exactly three 41px rows, accessible integrated missing caption, neutral ratios, title/pill/count non-overlap passed')
+        print('Inline flat: 8 population cases × 4 widths × 2 themes; incomplete blocks absent, complete three-line geometry, neutral ratios and non-overlap passed')
         # Signed formatting and symmetric raw momentum boundaries, actual components.
         for theme in ['light', 'dark']:
             context = browser.new_context(viewport={'width':390,'height':1000}, reduced_motion='reduce')
@@ -267,15 +267,16 @@ try:
                 page.goto(origin + '/?sector' + ('&dark' if theme == 'dark' else ''))
                 toggle = page.locator('button[aria-controls="benchmark-more"]')
                 toggle.wait_for()
-                page.locator('[data-testid="sector-header-breadth"]').get_by_text('67% · 1 n/a', exact=True).wait_for()
+                page.locator('[data-holding-id]').first.wait_for()
+                assert page.locator('[data-testid="sector-header-breadth"]').count() == 0
                 assert page.locator('[data-benchmark-row]:not(#benchmark-more [data-benchmark-row])').count() == 3
                 assert page.locator('#benchmark-more').get_attribute('inert') == ''
                 assert page.locator('#benchmark-more').get_attribute('aria-hidden') == 'true'
                 assert page.locator('#benchmark-more').evaluate('(el)=>getComputedStyle(el).transitionProperty === "none"')
                 assert page.locator('#benchmark-more button, #benchmark-more a, #benchmark-more [tabindex]').count() == 0
-                assert page.get_by_text('10↑', exact=True).is_visible()
-                assert page.get_by_text('11↓', exact=True).is_visible()
-                assert page.get_by_text('1 flat', exact=False).is_visible()
+                assert page.get_by_text('10↑', exact=True).count() == 0
+                assert page.get_by_text('11↓', exact=True).count() == 0
+                assert page.get_by_text('1 flat', exact=False).count() == 0
                 widths = page.locator('[data-benchmark-row="S&P 500"] [data-return-bar]').evaluate_all('(els)=>els.map(el=>el.style.width)')
                 page.screenshot(path=str(out / f'popup-{width}-{theme}-collapsed.png'), animations='disabled')
                 toggle.focus(); page.keyboard.press('Enter')
