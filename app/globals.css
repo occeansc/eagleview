@@ -554,3 +554,24 @@
 [data-swipe-surface] * { touch-action: pan-y pinch-zoom; }
 [data-swipe-surface] [data-no-swipe],
 [data-swipe-surface] [data-no-swipe] * { touch-action: auto; }
+
+/* One motion-free guide surface; only its reading area scrolls. */
+.signal-guide-overlay {
+  position: fixed; inset: 0; z-index: 80;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  background: rgb(15 23 42 / .42);
+}
+.signal-guide-panel {
+  display: flex; flex-direction: column; width: 100%; max-width: 448px;
+  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)));
+  overflow: hidden; border-radius: 20px 20px 0 0;
+}
+.signal-guide-body {
+  min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+  overflow-wrap: anywhere; padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+@media (min-width: 640px), (orientation: landscape) {
+  .signal-guide-overlay { align-items: center; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  .signal-guide-panel { max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))); border-radius: 20px; }
+}

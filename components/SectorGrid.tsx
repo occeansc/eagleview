@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef, useId, useCallback, type MouseEvent } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   Sector, Benchmark, Period, SectorSnapshot,
@@ -11,7 +11,7 @@ import SectorCard from './SectorCard'
 import BenchmarkBar from './BenchmarkBar'
 import HoldingsModal, { sectorPager } from './HoldingsModal'
 import MarketRegime from './MarketRegime'
-import BadgeLegend from './BadgeLegend'
+import BadgeLegend, { SignalGuideTrigger } from './BadgeLegend'
 
 interface Props {
   sectors:    Sector[]
@@ -45,6 +45,15 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
   const [period, setPeriod]         = useState<Period>('1D')
   const [filterMode, setFilterMode] = useState<FilterMode>('all')
   const [selected, setSelected]     = useState<Sector | null>(null)
+  const [guideOpen, setGuideOpen] = useState(false)
+  const guideId = useId()
+  const guideTrigger = useRef<HTMLButtonElement | null>(null)
+  const openGuide = (event: MouseEvent<HTMLButtonElement>) => {
+    guideTrigger.current = event.currentTarget
+    setGuideOpen(true)
+  }
+  const closeGuide = useCallback(() => setGuideOpen(false), [])
+  useEffect(() => { setGuideOpen(false) }, [pathname])
 
   useEffect(() => {
     const syncFromUrl = () => {
@@ -128,7 +137,7 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
 
       {/* ── Header ─────────────────────────────── */}
       <div className="dashboard-header-row flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-5">
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2.5 mb-1.5">
             <EagleIcon size={22} className="text-slate-800 dark:text-slate-200 shrink-0" />
             <h1 className="landscape-title text-2xl font-bold text-slate-800 dark:text-slate-200 tracking-tight">Eagleview</h1>
@@ -146,7 +155,10 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
               )}
               {lastUpdated && <> · {lastUpdated.date} <span className="tabular-nums">{lastUpdated.time}</span></>}
             </p>
-            <MarketRegime sectors={sectors} sentiment={breadthSentiment} />
+            <div className="flex w-full items-center justify-between gap-3">
+              <MarketRegime sectors={sectors} sentiment={breadthSentiment} />
+              <SignalGuideTrigger open={guideOpen} onOpen={openGuide} guideId={guideId} />
+            </div>
           </div>
         </div>
 
@@ -285,7 +297,7 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
         </div>
       )}
 
-      <BadgeLegend showHot={anyHot} showRising={anyRising} showFalling={anyFalling} showGold={anyGold} showSilver={anySilver} showBronze={anyBronze} />
+      <BadgeLegend showHot={anyHot} showRising={anyRising} showFalling={anyFalling} showGold={anyGold} showSilver={anySilver} showBronze={anyBronze} open={guideOpen} onOpen={openGuide} onClose={closeGuide} guideId={guideId} returnFocus={guideTrigger} />
 
       {/* ── Modal ───────────────────────────────── */}
       {selected && (
