@@ -97,7 +97,7 @@ export default function BadgeLegend({ showHot, showRising, showFalling, showGold
             role="dialog"
             aria-modal="true"
             aria-labelledby="signal-guide-title"
-            className="w-full max-w-md rounded-t-[1.5rem] border border-slate-200/70 bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 shadow-[0_-20px_70px_rgba(15,23,42,0.24)] dark:border-white/10 dark:bg-[#101827] dark:shadow-[0_-20px_70px_rgba(0,0,0,0.5)] sm:rounded-[1.25rem] sm:px-6 sm:pb-6"
+            className="max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[1.5rem] border border-slate-200/70 bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 shadow-[0_-20px_70px_rgba(15,23,42,0.24)] dark:border-white/10 dark:bg-[#101827] dark:shadow-[0_-20px_70px_rgba(0,0,0,0.5)] sm:rounded-[1.25rem] sm:px-6 sm:pb-6"
             onMouseDown={(event) => event.stopPropagation()}
           >
             <div className="mx-auto mb-4 h-1 w-9 rounded-full bg-slate-200 dark:bg-white/15 sm:hidden" />
@@ -124,6 +124,11 @@ export default function BadgeLegend({ showHot, showRising, showFalling, showGold
                   </div>
                 </div>
               ))}
+            </div>
+
+            <div className="mt-4 space-y-2 border-t border-slate-200/70 pt-4 text-[11px] leading-relaxed text-slate-500 dark:border-white/10 dark:text-slate-400">
+              <p><span className="font-semibold text-slate-700 dark:text-slate-200">Leadership (YTD).</span> Of the top seven YTD sectors, four or more in EagleView’s growth group means Risk-ON; four or more in its defensive group means Risk-OFF. Otherwise, Mixed.</p>
+              <p><span className="font-semibold text-slate-700 dark:text-slate-200">Breadth.</span> Up/down counts follow your selected timeframe. Mixed describes leadership, not a mix of gains and losses—all sectors can be up.</p>
             </div>
 
             {(showGold || showSilver || showBronze) && (
