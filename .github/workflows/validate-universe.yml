@@ -1,0 +1,50 @@
+name: Validate Universe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/update_sectors.py'
+      - 'scripts/validate_universe.py'
+      - 'scripts/universe_status.json'
+      - 'tests/test_universe_refresh.py'
+      - 'tests/test_validate_universe.py'
+      - '.github/workflows/validate-universe.yml'
+  pull_request:
+    paths:
+      - 'scripts/update_sectors.py'
+      - 'scripts/validate_universe.py'
+      - 'scripts/universe_status.json'
+      - 'tests/test_universe_refresh.py'
+      - 'tests/test_validate_universe.py'
+      - '.github/workflows/validate-universe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Offline universe regression tests
+        run: |
+          python -m unittest discover -s tests -p test_universe_refresh.py
+          python -m unittest discover -s tests -p test_validate_universe.py
+      - name: Read-only live admission checks
+        run: |
+          python -m pip install pandas_market_calendars
+          python scripts/validate_universe.py --workers 6 --json > universe-validation.json
+      - name: Preserve validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: universe-validation
+          path: universe-validation.json
+          if-no-files-found: ignore
+          retention-days: 14
