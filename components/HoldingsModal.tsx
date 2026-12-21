@@ -1,12 +1,13 @@
 'use client'
 
+import { APP_VERSION } from '@/lib/version'
 import { useEffect, useLayoutEffect, useState, useRef, forwardRef } from 'react'
 import dynamic from 'next/dynamic'
 import { useModalScrollLock, useDialogFocus } from '@/lib/modalScroll'
 import { createPortal } from 'react-dom'
 import {
   SectorHolding, Sector, Benchmark, Period,
-  getPeriodValue, getMomentumDelta, getBreadth, getRankChange, formatPrice, formatStreak, formatSigned, PERIOD_LABELS,
+  getPeriodValue, getMomentumDelta, getBreadth, getRankChange, formatPrice, formatStreak, formatSigned, sectorSpread, PERIOD_LABELS,
 } from '@/lib/types'
 import { getSupabaseClient } from '@/lib/supabase'
 import { benchmarkLayout, holdingBreadth, finiteReturn } from '@/lib/holdingsComparison'
@@ -186,6 +187,7 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
     (getPeriodValue(b, localPeriod) ?? -Infinity) - (getPeriodValue(a, localPeriod) ?? -Infinity)
   )
   const counts = holdingBreadth(holdings, localPeriod)
+  const spread = loading ? null : sectorSpread(holdings, localPeriod)
   const posCount = counts.up
   // A partial population cannot support a trustworthy header breadth summary.
   // Keep the stored aggregator's validated percentage; do not recompute it here.
@@ -413,6 +415,27 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
             />
           </div>
 
+          {/* Inside the sector */}
+          {spread && (
+            <div className="px-6 pt-4 pb-3.5 border-b border-slate-100 dark:border-white/10">
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  ['Median',  spread.median,         `Average ${formatSigned(spread.mean, 1, '%')}`],
+                  ['Leader',  spread.leader.value,   spread.leader.ticker],
+                  ['Laggard', spread.laggard.value,  spread.laggard.ticker],
+                ] as [string, number, string][]).map(([label, v, sub]) => (
+                  <div key={label} className="rounded-[12px] px-3 py-2.5 bg-slate-50 dark:bg-white/5 border border-slate-200/60 dark:border-white/10 min-w-0">
+                    <p className="text-[8px] font-bold tracking-[0.07em] uppercase text-slate-400 dark:text-slate-500 mb-1">{label}</p>
+                    <p className={`text-[14px] font-bold tabular-nums ${v > 0 ? 'text-emerald-700 dark:text-emerald-300' : v < 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-600 dark:text-slate-300'}`}>
+                      {formatSigned(v, 1, '%')}
+                    </p>
+                    <p className="text-[9px] font-medium text-slate-400 dark:text-slate-500 tabular-nums truncate mt-0.5">{sub}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Stocks */}
           <div className="pb-6">
             {/* Sticky table header */}
@@ -499,7 +522,7 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
         {/* Footer */}
         <div className="px-6 py-3 border-t border-slate-100 dark:border-white/10 bg-white dark:bg-slate-900 shrink-0 flex items-center justify-between">
           <p className="text-[10px] text-slate-400 dark:text-slate-500">
-            Eagleview v4.6.4 · Yahoo Finance
+            Eagleview v{APP_VERSION} · Yahoo Finance
           </p>
           <p className="text-[10px] text-slate-300 dark:text-slate-600 tabular-nums">
             Last sync: {formatSyncTime(sector.updated_at)}

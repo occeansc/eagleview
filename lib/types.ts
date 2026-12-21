@@ -247,3 +247,56 @@ export function formatPrice(price: number | null): string {
   if (price >= 1)    return `$${price.toFixed(3)}`
   return `$${price.toFixed(4)}`
 }
+
+// ─── Dollar move ──────────────────────────────────────────────────────────────
+
+/** Price change in dollars implied by the latest price and a percentage return:
+ *  price − price ÷ (1 + pct/100). Null when either input is missing or impossible. */
+export function impliedChange(price: number | null | undefined, pct: number | null | undefined): number | null {
+  if (typeof price !== 'number' || typeof pct !== 'number') return null
+  if (!Number.isFinite(price) || !Number.isFinite(pct) || price <= 0 || pct <= -100) return null
+  const prior = price / (1 + pct / 100)
+  return Number.isFinite(prior) ? price - prior : null
+}
+
+/** "+$4.21" / "−$0.83"; a move that rounds to zero carries no sign. */
+export function formatDollarChange(change: number | null): string {
+  if (change === null || !Number.isFinite(change)) return '—'
+  const abs = Math.abs(change)
+  const body = abs >= 1000
+    ? abs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : abs >= 0.01 ? abs.toFixed(2) : abs.toFixed(4)
+  const rounded = Number(body.replace(/,/g, ''))
+  const sign = rounded === 0 ? '' : change < 0 ? '−' : '+'
+  return `${sign}$${body}`
+}
+
+// ─── Inside a sector ──────────────────────────────────────────────────────────
+
+export interface SectorSpread {
+  count:   number
+  median:  number
+  mean:    number
+  leader:  { ticker: string; value: number }
+  laggard: { ticker: string; value: number }
+}
+
+/** Median, leader and laggard of a sector's holdings for one period. The sector return is an
+ *  equal-weighted mean, so the median shows whether a few outliers are driving it.
+ *  Needs at least three holdings with a finite value; otherwise null. */
+export function sectorSpread(holdings: (HasPeriodValues & { ticker: string })[], period: Period): SectorSpread | null {
+  const rows: { ticker: string; value: number }[] = []
+  const seen = new Set<string>()
+  for (const h of holdings) {
+    const v = getPeriodValue(h, period)
+    if (typeof v !== 'number' || !Number.isFinite(v) || seen.has(h.ticker)) continue
+    seen.add(h.ticker)
+    rows.push({ ticker: h.ticker, value: v })
+  }
+  if (rows.length < 3) return null
+  const sorted = [...rows].sort((a, b) => a.value - b.value || a.ticker.localeCompare(b.ticker))
+  const mid = Math.floor(sorted.length / 2)
+  const median = sorted.length % 2 ? sorted[mid].value : (sorted[mid - 1].value + sorted[mid].value) / 2
+  const mean = sorted.reduce((a, r) => a + r.value, 0) / sorted.length
+  return { count: sorted.length, median, mean, leader: sorted[sorted.length - 1], laggard: sorted[0] }
+}

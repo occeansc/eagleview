@@ -1,5 +1,12 @@
+import { readFileSync } from 'node:fs'
+
+// package.json is the only place the version lives; lib/version.ts reads this.
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  poweredByHeader: false,
+  env: { NEXT_PUBLIC_APP_VERSION: version },
   // Strict mode catches potential bugs early
   reactStrictMode: true,
 

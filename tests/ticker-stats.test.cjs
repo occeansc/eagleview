@@ -26,33 +26,44 @@ function loader() {
   return load
 }
 const load = loader()
-const { yahooPriceToBook, yahoo200DayAverage } = load('lib/ticker-stats.ts')
+const { yahooPriceToBook } = load('lib/ticker-stats.ts')
 const KeyStats = load('components/TickerKeyStats.tsx').default
+const technicals = {
+  price: 150, currency: 'USD', volatility20: 38.456, atr14Pct: 2.34, rsi14: 61.7, relVolume: 1.83,
+  ma20DistPct: 3.21, ma50DistPct: -1.04, ma200DistPct: 12.5,
+  high52: 192.88, low52: 98.1, rangePos52: 55, fromHigh52: -22.2, asOf: '2026-12-18T14:30:00.000Z',
+}
 const fixture = {
-  marketCap: '3.45T', peRatio: 32.1, week52High: 192.88,
-  priceToBook: 14.2567, twoHundredDayAverage: 123.4567,
+  marketCap: '3.45T', peRatio: 32.1,
+  priceToBook: 14.2567, technicals,
   nextEarnings: '2027-02-17', earningsTime: 'amc',
 }
 const render = (info = fixture, loading = false) => renderToStaticMarkup(React.createElement(KeyStats, { info, loading }))
 
-test('real Key Stats component preserves two-column tile design and exact three-row order', () => {
+test('Key Stats keeps the tile design; Trading Stats follows in fixed order', () => {
   const html = render()
   const labels = [...html.matchAll(/<p class="[^"]*text-\[8px\][^"]*">([^<]*)<\/p>/g)].map(m => m[1])
-  assert.deepEqual(labels, ['Key Stats', 'Market Cap', 'P/E Ratio', 'P/B Ratio', '200D MA', '52W High', 'Next Earnings'])
+  assert.deepEqual(labels, ['Key Stats', 'Market Cap', 'P/E Ratio', 'P/B Ratio', 'Next Earnings', 'Trading Stats',
+    'Volatility · 20D ann.', 'ATR · 14D', 'Relative Volume', 'RSI · 14D', 'Distance from average', '52W Range'])
   assert.match(html, /grid grid-cols-2 gap-2.5/)
-  assert.equal((html.match(/rounded-\[12px\] px-3 py-2.5 bg-slate-50 dark:bg-white\/5 border border-slate-200\/60 dark:border-white\/10/g) || []).length, 6)
-  for (const value of ['3.45T', '32.1x', '14.26x', '$123.46', '$192.88', 'Wed, Feb 17', 'AMC']) assert.ok(html.includes(value), value)
-  assert.doesNotMatch(html, /123\.46%/)
+  for (const value of ['3.45T', '32.1x', '14.26x', 'Wed, Feb 17', 'AMC', '38.5%', '2.3%', '1.83x', '>62<',
+    '+3.2%', '−1.0%', '+12.5%', '−22.2% from high', '$98.10', '$192.88']) assert.ok(html.includes(value), value)
+  assert.doesNotMatch(html, /200D MA|52W High|NaN|Infinity|undefined/)
 })
-test('six loading placeholders and missing/invalid data do not invent values', () => {
-  assert.equal((render(null, true).match(/h-14 rounded-\[12px\]/g) || []).length, 6)
-  for (const value of [null, undefined, NaN, Infinity, -Infinity, 0, -2, '12']) {
-    const html = render({ ...fixture, priceToBook: value, twoHundredDayAverage: value })
-    assert.equal((html.match(/>N\/A<\/p>/g) || []).length, 2)
+test('loading shows ten placeholders; missing or invalid data never invents values', () => {
+  assert.equal((render(null, true).match(/h-14 rounded-\[12px\]/g) || []).length, 10)
+  for (const value of [null, undefined, NaN, Infinity, -Infinity, '12']) {
+    const html = render({ ...fixture, priceToBook: value, technicals: { ...technicals, volatility20: value, atr14Pct: value, relVolume: value, rsi14: value, ma20DistPct: value, ma50DistPct: value, ma200DistPct: value, rangePos52: value, fromHigh52: value, low52: value, high52: value } })
+    assert.equal((html.match(/>N\/A<\/p>/g) || []).length, 1 + 4 + 3)
     assert.doesNotMatch(html, /NaN|Infinity|undefined/)
   }
-  assert.equal((render(null).match(/>N\/A<\/p>/g) || []).length, 2)
-  assert.equal((render({ marketCap: '1B' }).match(/>N\/A<\/p>/g) || []).length, 2)
+  assert.equal((render(null).match(/>N\/A<\/p>/g) || []).length, 1 + 4 + 3)
+  assert.equal((render({ marketCap: '1B' }).match(/>N\/A<\/p>/g) || []).length, 1 + 4 + 3)
+})
+test('52W prices are only shown for USD quotes; the percentages still show', () => {
+  const html = render({ ...fixture, technicals: { ...technicals, currency: 'EUR' } })
+  assert.doesNotMatch(html, /\$98\.10|\$192\.88/)
+  assert.match(html, /−22\.2% from high/)
 })
 test('existing earnings timing badges and weekday survive extraction', () => {
   assert.match(render({ ...fixture, earningsTime: 'bmo' }), /BMO/)
@@ -67,15 +78,17 @@ test('P/B requires finite positive provider ratio AND positive book equity per s
   assert.equal(yahooPriceToBook(null), null)
   assert.equal(yahooPriceToBook({ priceToBook: { fmt: '12x' }, bookValue: { raw: 8 } }), null)
 })
-test('200D MA maps actual USD price, never distance, formatted strings or another currency', () => {
-  assert.equal(yahoo200DayAverage({ currency: 'USD', twoHundredDayAverage: { raw: 123.4567 } }), 123.4567)
-  for (const currency of [undefined, 'EUR', 'GBP', 'GBp']) assert.equal(yahoo200DayAverage({ currency, twoHundredDayAverage: { raw: 100 } }), null)
-  for (const invalid of [undefined, null, 0, -1, NaN, Infinity, '123']) assert.equal(yahoo200DayAverage({ currency: 'USD', twoHundredDayAverage: { raw: invalid } }), null)
-  assert.equal(yahoo200DayAverage({ currency: 'USD', twoHundredDayAverageChangePercent: { raw: 0.2 } }), null)
-})
-
 // Run GET with strictly intercepted provider requests. Any unexpected URL fails.
-async function withProvider({ statsFail = false, profileFail = false, invalidEquity = false } = {}, run) {
+function chartFixture() {
+  const n = 420, end = Math.floor(Date.now() / 1000) - 3 * 86400
+  const timestamp = Array.from({ length: n }, (_, i) => end - (n - 1 - i) * 86400)
+  const close = Array.from({ length: n }, (_, i) => 100 + i)
+  return { chart: { result: [{
+    meta: { currency: 'USD', currentTradingPeriod: { regular: { start: 1, end: 2 } } }, timestamp,
+    indicators: { quote: [{ high: close.map(c => c + 1), low: close.map(c => c - 1), close, volume: close.map(() => 1000) }] },
+  }] } }
+}
+async function withProvider({ statsFail = false, profileFail = false, invalidEquity = false, chartFail = false } = {}, run) {
   const original = global.fetch
   const urls = []
   global.fetch = async url => {
@@ -85,6 +98,10 @@ async function withProvider({ statsFail = false, profileFail = false, invalidEqu
     if (url === 'https://query1.finance.yahoo.com/v1/test/getcrumb') return new Response('offline-fixture-crumb')
     const parsed = new URL(url)
     assert.ok(['query1.finance.yahoo.com', 'query2.finance.yahoo.com'].includes(parsed.hostname), `Unexpected network request: ${parsed.origin}`)
+    if (parsed.pathname.startsWith('/v8/finance/chart/')) {
+      assert.equal(parsed.searchParams.get('range'), '2y'); assert.equal(parsed.searchParams.get('interval'), '1d')
+      return chartFail ? new Response('{}', { status: 503 }) : Response.json(chartFixture())
+    }
     assert.match(parsed.pathname, /^\/v10\/finance\/quoteSummary\//)
     const modules = parsed.searchParams.get('modules')
     let result
@@ -92,7 +109,7 @@ async function withProvider({ statsFail = false, profileFail = false, invalidEqu
       if (profileFail) return new Response('{}', { status: 503 })
       result = {
         assetProfile: { longBusinessSummary: 'Fixture Corporation is a software company. It develops software.', industry: 'Software' },
-        summaryDetail: { currency: 'USD', marketCap: { fmt: '3.45T' }, trailingPE: { raw: 32.1 }, fiftyTwoWeekHigh: { raw: 192.88 }, twoHundredDayAverage: { raw: 123.4567 }, twoHundredDayAverageChangePercent: { raw: 0.99 } },
+        summaryDetail: { currency: 'USD', marketCap: { fmt: '3.45T' }, trailingPE: { raw: 32.1 }, fiftyTwoWeekHigh: { raw: 192.88 }, twoHundredDayAverage: { raw: 123.4567 } },
       }
     } else if (modules === 'calendarEvents') {
       result = { calendarEvents: { earnings: { earningsDate: [] } } }
@@ -119,10 +136,15 @@ test('real GET maps provider fields into JSON, warm cache and rendered component
     assert.equal(first.headers.get('X-Cache'), 'MISS')
     const data = await first.json()
     assert.equal(data.priceToBook, 14.2567)
-    assert.equal(data.twoHundredDayAverage, 123.4567)
     assert.equal(data.marketCap, '3.45T')
+    assert.equal(data.technicals.currency, 'USD')
+    assert.equal(data.technicals.price, 519)
+    assert.equal(data.technicals.high52, 520)
+    assert.ok(Math.abs(data.technicals.atr14Pct - (2 / 519) * 100) < 1e-9)
+    assert.equal(data.technicals.rsi14, 100)
+    assert.equal('week52High' in data || 'twoHundredDayAverage' in data, false)
     assert.match(render(data), /14\.26x/)
-    assert.match(render(data), /\$123\.46/)
+    assert.match(render(data), /\$520\.00/)
     const count = urls.length
     const second = await GET(request('FIXTURE'), { params: { symbol: 'FIXTURE' } })
     assert.equal(second.headers.get('X-Cache'), 'HIT')
@@ -130,24 +152,35 @@ test('real GET maps provider fields into JSON, warm cache and rendered component
     assert.equal(urls.length, count)
   })
 })
-test('statistics failure cannot remove old stats or 200D MA; invalid equity becomes null', async () => {
+test('statistics failure cannot remove other stats; invalid equity becomes null', async () => {
   for (const options of [{ statsFail: true }, { invalidEquity: true }]) {
     await withProvider(options, async GET => {
       const data = await (await GET(request('FAIL'), { params: { symbol: 'FAIL' } })).json()
       assert.equal(data.priceToBook, null)
-      assert.equal(data.twoHundredDayAverage, 123.4567)
+      assert.equal(data.technicals.price, 519)
       assert.equal(data.marketCap, '3.45T')
       assert.equal(data.peRatio, 32.1)
-      assert.equal(data.week52High, 192.88)
       assert.equal(data.nextEarnings, null)
     })
   }
 })
-test('profile failure leaves independently fetched P/B intact and missing MA null', async () => {
+test('profile failure leaves independently fetched P/B and technicals intact', async () => {
   await withProvider({ profileFail: true }, async GET => {
     const data = await (await GET(request('FAIL'), { params: { symbol: 'FAIL' } })).json()
     assert.equal(data.priceToBook, 14.2567)
-    assert.equal(data.twoHundredDayAverage, null)
-    assert.match(render(data), /N\/A/)
+    assert.equal(data.marketCap, null)
+    assert.equal(data.technicals.price, 519)
+    assert.match(render(data), /N\/A|—/)
+  })
+})
+test('chart failure removes only the trading stats', async () => {
+  await withProvider({ chartFail: true }, async GET => {
+    const data = await (await GET(request('NOCHART'), { params: { symbol: 'NOCHART' } })).json()
+    assert.equal(data.technicals, null)
+    assert.equal(data.priceToBook, 14.2567)
+    assert.equal(data.marketCap, '3.45T')
+    const html = render(data)
+    assert.equal((html.match(/>N\/A<\/p>/g) || []).length, 4 + 3)
+    assert.doesNotMatch(html, /NaN|undefined/)
   })
 })

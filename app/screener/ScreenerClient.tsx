@@ -1,5 +1,6 @@
 'use client'
 
+import { APP_VERSION } from '@/lib/version'
 import { useState, useMemo } from 'react'
 import {
   SectorHolding, Sector, Period,
@@ -320,7 +321,7 @@ export default function ScreenerClient({ holdings, sectors }: Props) {
       )}
 
       <p className="text-center text-[10px] text-slate-300 dark:text-slate-600 mt-5 tracking-wide">
-        EAGLEVIEW V4.6.4 · EQUAL-WEIGHTED BASKETS
+        EAGLEVIEW V{APP_VERSION} · EQUAL-WEIGHTED BASKETS
       </p>
 
       {selectedTicker && (

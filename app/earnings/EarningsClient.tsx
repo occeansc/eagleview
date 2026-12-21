@@ -1,33 +1,22 @@
 'use client'
 
-import { useState, useMemo } from 'react'
-import type { TickerEarnings, SectorHolding } from '@/lib/types'
+import { useState, useMemo, useEffect } from 'react'
+import { formatSigned, type TickerEarnings, type SectorHolding } from '@/lib/types'
 import { SearchIcon, SunIcon, MoonIcon, CalendarIcon, ChevronDownIcon } from '@/components/Icons'
 import TickerModal from '@/components/TickerModal'
+import { APP_VERSION } from '@/lib/version'
+import { newYorkToday, formatDateHeader, formatDateSub } from '@/lib/earningsDates'
 
 interface Props {
   earnings: TickerEarnings[]
   holdings: (SectorHolding & { sectors: { name: string } })[]
+  /** New York calendar date when the page was built; the browser refreshes it after load. */
+  today: string
 }
 
-function formatDateHeader(iso: string): string {
-  const d = new Date(iso + 'T00:00:00')
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const tomorrow = new Date(today)
-  tomorrow.setDate(tomorrow.getDate() + 1)
-  const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
-
-  if (sameDay(d, today))    return 'Today'
-  if (sameDay(d, tomorrow)) return 'Tomorrow'
-  return d.toLocaleDateString('en-US', { weekday: 'long' })
-}
-
-function formatDateSub(iso: string): string {
-  return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-}
-
-export default function EarningsClient({ earnings, holdings }: Props) {
+export default function EarningsClient({ earnings, holdings, today: serverToday }: Props) {
+  const [today, setToday] = useState(serverToday)
+  useEffect(() => { setToday(newYorkToday()) }, [])
   const [query,  setQuery]  = useState('')
   const [sector, setSector] = useState<string>('all')
   const [selectedTicker, setSelectedTicker] = useState<(SectorHolding & { sectors: { name: string } }) | null>(null)
@@ -147,10 +136,10 @@ export default function EarningsClient({ earnings, holdings }: Props) {
                     onClick={() => toggleDate(dateIso)}
                     aria-expanded={!isCollapsed}
                     aria-controls={`earnings-date-${dateIso}`}
-                    aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${formatDateHeader(dateIso)} earnings`}
+                    aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${formatDateHeader(dateIso, today)} earnings`}
                     className="group flex w-full items-center gap-1.5 rounded-[10px] px-1 py-1 text-left text-[13px] font-bold text-slate-700 transition-colors hover:bg-slate-100/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300/70 dark:text-slate-300 dark:hover:bg-white/5"
                   >
-                    <span>{formatDateHeader(dateIso)}</span>
+                    <span>{formatDateHeader(dateIso, today)}</span>
                     <span className="text-[11px] text-slate-400 dark:text-slate-500 font-semibold">
                       {formatDateSub(dateIso)}
                     </span>
@@ -182,15 +171,18 @@ export default function EarningsClient({ earnings, holdings }: Props) {
                           onClick={() => holding && setSelectedTicker(holding)}
                           className={`flex items-center gap-3 px-4 py-3 transition-colors ${holding ? 'cursor-pointer hover:bg-slate-50/80 dark:hover:bg-white/5' : ''}`}
                         >
-                          <span className="font-mono text-[11px] font-bold px-1.5 py-1 rounded-[8px] bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-white/20 shrink-0">
+                          <span className="font-mono text-[11px] font-bold px-1.5 py-1 rounded-[8px] bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-white/20 shrink-0 min-w-[3.25rem] text-center">
                             {e.ticker}
                           </span>
                           <div className="min-w-0 flex-1">
                             <p className="text-[13px] font-semibold text-slate-800 dark:text-slate-200 truncate leading-tight">
                               {e.company_name}
                             </p>
-                            <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
+                            <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate tabular-nums">
                               {e.sector_name}
+                              {typeof holding?.month_pct === 'number' && Number.isFinite(holding.month_pct) && (
+                                <> · 1M <span className={holding.month_pct > 0 ? 'text-emerald-600 dark:text-emerald-400' : holding.month_pct < 0 ? 'text-rose-500 dark:text-rose-400' : ''}>{formatSigned(holding.month_pct, 1, '%')}</span></>
+                              )}
                             </p>
                           </div>
                           {e.earnings_time === 'bmo' && (
@@ -216,7 +208,7 @@ export default function EarningsClient({ earnings, holdings }: Props) {
 
       {/* Footer */}
       <div className="mt-6 flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500">
-        <span>Eagleview v4.6.4</span>
+        <span>Eagleview v{APP_VERSION}</span>
         {lastSynced && (
           <span>
             Last sync: {new Date(lastSynced).toLocaleString('en-US', {

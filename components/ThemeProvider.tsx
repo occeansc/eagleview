@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react'
 
 type Theme = 'light' | 'dark'
 
@@ -13,26 +13,26 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined)
 
 const STORAGE_KEY = 'eagleview-theme'
 
+// useLayoutEffect warns during server rendering; fall back to useEffect there.
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  // Initial value is read synchronously from the DOM class set by the
-  // inline script in layout.tsx (runs before hydration) — this avoids a
-  // flash of the wrong theme and keeps server/client render in sync.
-  const [theme, setTheme] = useState<Theme>(() => {
-    if (typeof document === 'undefined') return 'light'
-    return document.documentElement.classList.contains('dark') ? 'dark' : 'light'
-  })
+  // The first render always matches the server ('light'). The inline script in layout.tsx has
+  // already put the right class on <html>, so the page paints in the correct theme, and state
+  // is synced from that class before the first paint. This keeps hydration clean for dark-mode
+  // visitors and means a visitor who never toggles keeps following the system setting.
+  const [theme, setTheme] = useState<Theme>('light')
 
-  useEffect(() => {
-    const root = document.documentElement
-    if (theme === 'dark') {
-      root.classList.add('dark')
-    } else {
-      root.classList.remove('dark')
-    }
-    localStorage.setItem(STORAGE_KEY, theme)
-  }, [theme])
+  useIsoLayoutEffect(() => {
+    setTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light')
+  }, [])
 
-  const toggleTheme = () => setTheme(t => (t === 'dark' ? 'light' : 'dark'))
+  const toggleTheme = () => {
+    const next: Theme = theme === 'dark' ? 'light' : 'dark'
+    document.documentElement.classList.toggle('dark', next === 'dark')
+    try { localStorage.setItem(STORAGE_KEY, next) } catch { /* storage unavailable */ }
+    setTheme(next)
+  }
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>

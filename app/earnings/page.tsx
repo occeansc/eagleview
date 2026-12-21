@@ -1,26 +1,16 @@
 import type { Metadata } from 'next'
 import { createSupabaseClient } from '@/lib/supabase'
 import EarningsClient from './EarningsClient'
+import { assertFeed } from '@/lib/feed'
+import { newYorkToday } from '@/lib/earningsDates'
 import type { TickerEarnings, SectorHolding } from '@/lib/types'
 
 export const metadata: Metadata = { title: 'Earnings' }
 export const revalidate = 300
 
-function getTodayInNewYorkIsoDate(): string {
-  // Earnings dates are US-market calendar dates. Use New York time instead of
-  // server UTC so a late-evening deploy/server render does not hide today's
-  // AMC reports too early for EagleView users.
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/New_York',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date())
-}
-
 export default async function EarningsPage() {
   const supabase = createSupabaseClient()
-  const today = getTodayInNewYorkIsoDate()
+  const today = newYorkToday()
   const [earningsRes, holdingsRes] = await Promise.all([
     supabase
       .from('ticker_earnings')
@@ -31,9 +21,12 @@ export default async function EarningsPage() {
     supabase.from('sector_holdings').select('*, sectors(name)'),
   ])
 
+  // A failed query must not become a cached "no earnings" page: the last good page stays up.
+  assertFeed(0, earningsRes.error || holdingsRes.error, true)
   return (
     <main className="min-h-dvh">
       <EarningsClient
+        today={today}
         earnings={(earningsRes.data ?? []) as TickerEarnings[]}
         holdings={(holdingsRes.data ?? []) as (SectorHolding & { sectors: { name: string } })[]}
       />

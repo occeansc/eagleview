@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { yahooPriceToBook, yahoo200DayAverage } from '@/lib/ticker-stats'
+import { yahooPriceToBook } from '@/lib/ticker-stats'
+import { parseDailyBars, computeTechnicals, type Technicals } from '@/lib/technicals'
 
 export interface TickerInfo {
   description:  string | null
@@ -9,9 +10,8 @@ export interface TickerInfo {
   website:      string | null
   marketCap:    string | null           // Yahoo's own pre-formatted string, e.g. "3.45T"
   peRatio:      number | null           // trailing P/E, rounded to 1 decimal
-  week52High:   number | null           // raw price
-  priceToBook: number | null           // positive ratio with positive book value
-  twoHundredDayAverage: number | null  // Yahoo 200-day average price, USD only
+  priceToBook:  number | null           // positive ratio with positive book value
+  technicals:   Technicals | null       // trading stats computed from the daily chart
   nextEarnings: string | null           // ISO date, e.g. "2026-07-22"
   earningsTime: 'bmo' | 'amc' | 'unspecified' | null
 }
@@ -23,7 +23,7 @@ const WARM_TTL = 4 * 60 * 60 * 1000
 // to WARM_TTL, exactly what happened when marketCap/peRatio/week52High/
 // nextEarnings/earningsTime were added but existing cached entries (keyed
 // only by symbol) kept being served without them.
-const SCHEMA_VERSION = 'v6'
+const SCHEMA_VERSION = 'v7'
 
 const COMPANY_SIGNALS = [
   'company','corporation','incorporated','founded','headquartered',
@@ -202,8 +202,7 @@ function deriveEarningsTiming(unixSeconds: number): { date: string; time: 'bmo' 
 async function fetchYahooProfile(symbol: string): Promise<{
   description: string | null; industry: string | null; employees: number | null
   country: string | null; website: string | null
-  marketCap: string | null; peRatio: number | null; week52High: number | null
-  twoHundredDayAverage: number | null
+  marketCap: string | null; peRatio: number | null
 } | null> {
   const result = await fetchYahooQuoteSummary(symbol, 'assetProfile,summaryProfile,summaryDetail', 'profile')
   if (!result) return null
@@ -217,8 +216,6 @@ async function fetchYahooProfile(symbol: string): Promise<{
   const marketCap:  string | null = detail?.marketCap?.fmt ?? null
   const peRatio:    number | null = typeof detail?.trailingPE?.raw === 'number'
     ? Math.round(detail.trailingPE.raw * 10) / 10 : null
-  const week52High: number | null = typeof detail?.fiftyTwoWeekHigh?.raw === 'number'
-    ? detail.fiftyTwoWeekHigh.raw : null
 
   const rawDesc = asset?.longBusinessSummary ?? summary?.longBusinessSummary
   let description: string | null = null
@@ -233,8 +230,7 @@ async function fetchYahooProfile(symbol: string): Promise<{
     employees: asset?.fullTimeEmployees ?? summary?.fullTimeEmployees ?? null,
     country:   asset?.country           ?? summary?.country           ?? null,
     website:   asset?.website           ?? summary?.website           ?? null,
-    marketCap, peRatio, week52High,
-    twoHundredDayAverage: yahoo200DayAverage(detail),
+    marketCap, peRatio,
   }
 }
 
@@ -243,6 +239,30 @@ async function fetchYahooProfile(symbol: string): Promise<{
 async function fetchYahooPriceToBook(symbol: string): Promise<number | null> {
   const result = await fetchYahooQuoteSummary(symbol, 'defaultKeyStatistics', 'key-statistics')
   return yahooPriceToBook(result?.defaultKeyStatistics)
+}
+
+/* ── Technicals: two years of daily bars from the chart endpoint ────────────
+   Independent of quoteSummary (no crumb needed), so a failure here only costs the
+   trading-stats tiles. Fixed hosts, fixed query, size-capped, no redirects. */
+async function fetchTechnicals(symbol: string): Promise<Technicals | null> {
+  if (!/^[A-Z0-9][A-Z0-9.\-]{0,11}$/.test(symbol)) return null
+  for (const host of ['query1.finance.yahoo.com', 'query2.finance.yahoo.com']) {
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 6000)
+    try {
+      const res = await fetch(`https://${host}/v8/finance/chart/${encodeURIComponent(symbol)}?range=2y&interval=1d&includePrePost=false`, {
+        headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
+        next: { revalidate: 3600 }, redirect: 'error', signal: ctrl.signal,
+      })
+      if (!res.ok) continue
+      const text = await res.text()
+      if (text.length > 2_000_000) continue
+      const parsed = parseDailyBars(JSON.parse(text), symbol)
+      const out = parsed ? computeTechnicals(parsed) : null
+      if (out) return out
+    } catch { /* try the next host */ } finally { clearTimeout(timer) }
+  }
+  return null
 }
 
 /* ── Layer 1b: calendarEvents — fully isolated, independent request ──────────
@@ -346,10 +366,11 @@ export async function GET(req: NextRequest, { params }: { params: { symbol: stri
   }
 
   // Waterfall: Yahoo structured API → Yahoo webpage meta → Wikipedia
-  const [profileResult, calendarResult, priceToBook] = await Promise.all([
+  const [profileResult, calendarResult, priceToBook, technicals] = await Promise.all([
     fetchYahooProfile(symbol),
     fetchYahooCalendar(symbol),
     fetchYahooPriceToBook(symbol),
+    fetchTechnicals(symbol),
   ])
   let description = profileResult?.description ?? null
 
@@ -371,9 +392,8 @@ export async function GET(req: NextRequest, { params }: { params: { symbol: stri
     website:      profileResult?.website      ?? null,
     marketCap:    profileResult?.marketCap    ?? null,
     peRatio:      profileResult?.peRatio      ?? null,
-    week52High:   profileResult?.week52High   ?? null,
     priceToBook,
-    twoHundredDayAverage: profileResult?.twoHundredDayAverage ?? null,
+    technicals,
     nextEarnings: calendarResult?.nextEarnings ?? null,
     earningsTime: calendarResult?.earningsTime ?? null,
   }

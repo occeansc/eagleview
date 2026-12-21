@@ -1,5 +1,6 @@
 'use client'
 
+import { APP_VERSION } from '@/lib/version'
 import { useState, useEffect, useMemo } from 'react'
 import {
   SectorHolding, Period, PERIOD_LABELS,
@@ -10,6 +11,7 @@ import { getSupabaseClient } from '@/lib/supabase'
 import { BookmarkIcon, TrendingUpIcon, TrendingDownIcon } from '@/components/Icons'
 import TickerModal from '@/components/TickerModal'
 
+const ROWS_KEY = 'eagleview-watchlist-rows-v1'
 const WATCHLIST_PERIODS: Period[] = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', '5Y']
 
 type WatchlistHolding = SectorHolding & { sectors?: { name: string } }
@@ -28,25 +30,44 @@ export default function WatchlistPage() {
   const { pinnedTickers, toggle, isPinned, ready } = useWatchlist()
   const pinnedKey = useMemo(() => pinnedTickers.slice().sort().join(','), [pinnedTickers])
 
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
   useEffect(() => {
     if (!ready) return
     const symbols = pinnedKey ? pinnedKey.split(',') : []
     if (symbols.length === 0) {
       setHoldings([])
+      setFailed(false)
       setLoading(false)
       return
     }
 
-    setLoading(true)
-    getSupabaseClient()
-      .from('sector_holdings')
-      .select('*, sectors(name)')
-      .in('ticker', symbols)
-      .then(({ data }) => {
-        setHoldings((data ?? []) as WatchlistHolding[])
-        setLoading(false)
-      })
-  }, [ready, pinnedKey])
+    // Last saved rows show straight away; fresh data replaces them. A failed request keeps
+    // them on screen instead of pretending the watchlist is empty.
+    let saved: WatchlistHolding[] = []
+    try {
+      const parsed = JSON.parse(localStorage.getItem(ROWS_KEY) ?? 'null')
+      if (Array.isArray(parsed?.rows)) saved = parsed.rows
+    } catch { /* storage unavailable or corrupt */ }
+    if (saved.length) { setHoldings(saved); setLoading(false) } else setLoading(true)
+
+    let active = true
+    Promise.resolve(
+      getSupabaseClient()
+        .from('sector_holdings')
+        .select('*, sectors(name)')
+        .in('ticker', symbols),
+    ).then(({ data, error }) => {
+      if (!active) return
+      if (error || !Array.isArray(data)) { setFailed(true); setLoading(false); return }
+      setFailed(false)
+      setHoldings(data as WatchlistHolding[])
+      setLoading(false)
+      try { localStorage.setItem(ROWS_KEY, JSON.stringify({ rows: data, at: Date.now() })) } catch { /* ignore */ }
+    }).catch(() => { if (active) { setFailed(true); setLoading(false) } })
+    return () => { active = false }
+  }, [ready, pinnedKey, attempt])
 
   const rows = useMemo(() => {
     if (!ready || pinnedTickers.length === 0) return []
@@ -82,7 +103,9 @@ export default function WatchlistPage() {
         <div className="pr-14 sm:pr-0">
           <h2 className="text-[22px] font-bold tracking-tight text-slate-900 dark:text-slate-100">Watchlist</h2>
           <p className="text-[12px] text-slate-400 dark:text-slate-500 mt-0.5">
-            {rows.length === 0
+            {rows.length === 0 && failed
+              ? `${pinnedTickers.length} saved`
+              : rows.length === 0
               ? 'Tap the bookmark icon on any stock to track it here'
               : `${rows.length} stock${rows.length !== 1 ? 's' : ''} · ${PERIOD_LABELS[period]}`}
           </p>
@@ -105,7 +128,14 @@ export default function WatchlistPage() {
         )}
       </div>
 
-      {rows.length === 0 ? (
+      {failed && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-[14px] px-4 py-2.5 text-[12px] font-semibold bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-500/25" role="status">
+          <span>{rows.length > 0 ? 'Showing last saved prices' : 'Watchlist unavailable'}</span>
+          <button onClick={() => setAttempt(n => n + 1)} className="font-bold underline underline-offset-2">Retry</button>
+        </div>
+      )}
+
+      {rows.length === 0 && failed ? null : rows.length === 0 ? (
         <EmptyState />
       ) : (
         <>
@@ -196,7 +226,7 @@ export default function WatchlistPage() {
       )}
 
       <p className="text-center text-[10px] text-slate-300 dark:text-slate-600 mt-5 tracking-wide">
-        EAGLEVIEW V4.6.4 · TICKER WATCHLIST
+        EAGLEVIEW V{APP_VERSION} · TICKER WATCHLIST
       </p>
 
       {selectedTicker && (

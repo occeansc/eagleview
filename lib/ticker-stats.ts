@@ -12,10 +12,3 @@ export function yahooPriceToBook(stats: { priceToBook?: RawValue; bookValue?: Ra
   if (positiveNumber(stats?.bookValue?.raw) === null) return null
   return positiveNumber(stats?.priceToBook?.raw)
 }
-
-export function yahoo200DayAverage(detail: { twoHundredDayAverage?: RawValue; currency?: unknown } | null | undefined): number | null {
-  // This is Yahoo's actual average PRICE, not twoHundredDayAverageChangePercent.
-  // The UI formats dollars; do not mislabel a non-USD (or unknown) quote.
-  if (detail?.currency !== 'USD') return null
-  return positiveNumber(detail.twoHundredDayAverage?.raw)
-}

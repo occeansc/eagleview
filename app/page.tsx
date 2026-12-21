@@ -1,6 +1,7 @@
 import { createSupabaseClient } from '@/lib/supabase'
 import SectorGrid from '@/components/SectorGrid'
 import type { Sector, Benchmark, SectorSnapshot } from '@/lib/types'
+import { assertFeed } from '@/lib/feed'
 
 export const revalidate = 300 // 5 min — keep post-sync prices fresh without hammering Supabase
 
@@ -15,6 +16,8 @@ async function getData() {
       .order('synced_at', { ascending: true })
       .limit(1000),
   ])
+  // An outage must not be cached as an empty dashboard: keep serving the last good page.
+  assertFeed((sectorsRes.data ?? []).length, sectorsRes.error || benchmarksRes.error)
   return {
     sectors:    (sectorsRes.data    ?? []) as Sector[],
     benchmarks: (benchmarksRes.data ?? []) as Benchmark[],

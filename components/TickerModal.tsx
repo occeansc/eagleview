@@ -1,12 +1,13 @@
 'use client'
 
+import { APP_VERSION } from '@/lib/version'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import dynamic                          from 'next/dynamic'
 import { useModalScrollLock, useDialogFocus } from '@/lib/modalScroll'
 import { useHorizontalSwipe } from '@/lib/swipe'
 import { createPortal }                  from 'react-dom'
 import type { SectorHolding }            from '@/lib/types'
-import { formatPrice }                   from '@/lib/types'
+import { formatPrice, impliedChange, formatDollarChange } from '@/lib/types'
 import { BookmarkIcon, CloseIcon, ShareIcon, ChevronLeftIcon, ChevronRightIcon } from './Icons'
 import TickerKeyStats                    from './TickerKeyStats'
 import { useTheme }                      from './ThemeProvider'
@@ -44,7 +45,7 @@ const clientCache = new Map<string, TickerInfo>()
 // expiration for the lifetime of the browser session, so a ticker viewed
 // before this change would otherwise stay permanently stuck with an old,
 // incomplete cached shape no matter what the server now returns.
-const CLIENT_CACHE_VERSION = 'v4'
+const CLIENT_CACHE_VERSION = 'v5'
 
 /* ── Tile palette — consistent with HeatmapClient ──────────────────────── */
 type Pal = { bg: string; text: string; muted: string }
@@ -294,6 +295,7 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
                 const pending = v === null
                 const p       = pal(v, isDark)
                 const formatted = fmt(v)
+                const change    = impliedChange(holding.price, v)
                 // Shrink font for large numbers (>6 chars) to prevent overflow
                 const numSize = formatted.length > 7 ? 'text-[13px]' : formatted.length > 5 ? 'text-[15px]' : 'text-[17px]'
 
@@ -335,6 +337,11 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
                     >
                       {formatted}
                     </span>
+                    {change !== null && (
+                      <span className="text-[9px] font-semibold tabular-nums leading-none mt-1.5" style={{ color: p.muted }}>
+                        {formatDollarChange(change)}
+                      </span>
+                    )}
                   </div>
                 )
               })}
@@ -420,7 +427,7 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
             </div>
           ) : (
             <p className="text-[10px] text-slate-400 dark:text-slate-500">
-              Eagleview v4.6.4
+              Eagleview v{APP_VERSION}
             </p>
           )}
           <div className="flex items-center gap-3">
