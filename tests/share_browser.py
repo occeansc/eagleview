@@ -197,7 +197,7 @@ try:
                         }''')
                         assert geometry['texts'] == [str(up)+'↑'] + ([str(flat)+' flat'] if flat else []) + [str(down)+'↓'], geometry
                         assert geometry['rows'] == 3, geometry  # Counts, bar, caption; never a fourth line.
-                        assert [round(r['bottom'] - r['top']) for r in geometry['lines'][:3]] == [13, 6, 10], geometry  # Exact no-flat baseline heights.
+                        assert [round(r['bottom'] - r['top']) for r in geometry['lines'][:3]] == [13, 6, 10], geometry
                         assert round(geometry['lines'][2]['bottom'] - geometry['lines'][0]['top']) == 41, geometry
                         assert geometry['height'] == 41, geometry
                         assert all(a['bottom'] < b['top'] for a, b in zip(geometry['lines'], geometry['lines'][1:])), geometry

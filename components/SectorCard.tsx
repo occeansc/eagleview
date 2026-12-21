@@ -45,7 +45,6 @@ export default function SectorCard({
       className={`sector-card ${positive ? 'positive' : negative ? 'negative' : ''} card-appear group relative rounded-[22px] text-left w-full flex flex-col items-stretch outline-none overflow-hidden focus-visible:ring-2 focus-visible:ring-indigo-400 ${borderHover}`}
       style={{ animationDelay: `${delay}ms` }}
     >
-      {/* Hover glow — radial gradient, bottom-right */}
       <div
         className="absolute inset-0 rounded-[22px] overflow-hidden pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-500"
         style={{ background: `radial-gradient(circle at bottom right, rgba(${glowRgb},0.20) 0%, transparent 55%)` }}
@@ -83,17 +82,13 @@ export default function SectorCard({
         </div>
       )}
 
-      {/* ── Upper canvas ─────────────────────────── */}
       <div className="px-4 pt-3.5 pb-3 flex-1 flex flex-col relative z-10">
 
-        {/* Rank row */}
         <div className="flex items-center gap-1.5 mb-3">
-          {/* Rank chip */}
           <span className="flex items-center justify-center font-bold font-mono text-[11px] w-[26px] h-[26px] rounded-[8px] bg-slate-50 dark:bg-white/5 text-slate-500 dark:text-slate-400 border border-slate-100 dark:border-white/10 shadow-[inset_0_2px_4px_rgba(0,0,0,0.025)] shrink-0 group-hover:bg-white dark:group-hover:bg-slate-900 transition-colors">
             {rank}
           </span>
 
-          {/* Rank change — compact inline chip */}
           {rankChange !== null && rankChange !== 0 && (
             <span className={`rank-change text-[9px] font-bold tracking-tight px-1.5 py-[2px] rounded-[5px] ${
               rankChange > 0
@@ -104,7 +99,6 @@ export default function SectorCard({
             </span>
           )}
 
-          {/* Right side: scorecard + streak */}
           <div className="ml-auto flex items-center gap-1.5">
             {scorecard === 'gold' && (
               <span className="flex items-center gap-0.5 text-[9px] font-bold scorecard-gold border border-amber-200/50 dark:border-amber-500/25 bg-amber-50/50 dark:bg-amber-500/10 px-1.5 py-0.5 rounded-full">
@@ -129,12 +123,10 @@ export default function SectorCard({
           </div>
         </div>
 
-        {/* Sector name */}
         <p className="font-bold text-slate-800 dark:text-slate-200 text-[14px] leading-snug tracking-tight mb-2">
           {sector.name}
         </p>
 
-        {/* Return + sparkline */}
         <div className="flex items-end justify-between mt-auto gap-2">
           <p className={`font-mono text-[22px] font-semibold tracking-[-0.03em] tabular-nums ${pctColor}`}>
             {value !== null ? (
@@ -154,7 +146,6 @@ export default function SectorCard({
         </div>
       </div>
 
-      {/* ── Footer canvas ─────────────────────────── */}
       <div className="px-4 pt-3 pb-3.5 border-t border-slate-100/80 dark:border-white/10 relative z-10">
         {breadth !== null && (
           <div className="mb-2.5">

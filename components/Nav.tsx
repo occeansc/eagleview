@@ -140,7 +140,7 @@ export default function Nav() {
     sentiment === 'bull'    ? 'text-emerald-400 dark:text-emerald-500' :
     sentiment === 'bear'    ? 'text-rose-400 dark:text-rose-500'       :
     sentiment === 'neutral' ? 'text-slate-400 dark:text-slate-500'     :
-                              'text-slate-400 dark:text-slate-500'      // loading
+                              'text-slate-400 dark:text-slate-500'
 
   const mobileActive =
     sentiment === 'bull'    ? 'text-emerald-600 dark:text-emerald-400' :
@@ -152,11 +152,10 @@ export default function Nav() {
       ? 'bg-emerald-500 shadow-[0_1px_6px_rgba(16,185,129,0.55)]'
       : sentiment === 'bear'
       ? 'bg-rose-500 shadow-[0_1px_6px_rgba(244,63,94,0.5)]'
-      : 'bg-slate-400 shadow-[0_1px_4px_rgba(100,116,139,0.30)]' // neutral or loading
+      : 'bg-slate-400 shadow-[0_1px_4px_rgba(100,116,139,0.30)]'
 
   return (
     <>
-      {/* ── Desktop — frosted top bar ─────────────── */}
       <nav className="nav-glass hidden sm:flex items-center justify-between px-6 xl:px-8 py-3 sticky top-0 z-40">
         <div className="flex items-center">
           <Link href="/" className="flex items-center gap-2.5 mr-5 group">
@@ -200,7 +199,6 @@ export default function Nav() {
         </div>
       </nav>
 
-      {/* ── Mobile — frosted bottom bar ───────────── */}
       <nav className="nav-glass-mobile sm:hidden fixed bottom-0 inset-x-0 z-50 flex pb-[env(safe-area-inset-bottom,4px)]">
         {TABS.map(({ href, label, Icon }) => {
           const active = path === href

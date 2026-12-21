@@ -12,7 +12,6 @@
    semantic accent colors recalibrated for dark backgrounds.
    ═══════════════════════════════════════════════════════════ */
 
-/* ── Layer: base ─────────────────────────────────────────── */
 @layer base {
   html, body {
     overflow-x: hidden;
@@ -25,7 +24,7 @@
     background-color: var(--bg-page);
     background-image: var(--bg-page-image);
     min-height: 100vh;
-    min-height: 100dvh; /* dynamic viewport height */
+    min-height: 100dvh;
     transition: background-color 0.25s ease;
   }
   .dark body { @apply text-slate-100; }
@@ -33,15 +32,14 @@
   .dark ::selection { background: rgba(99,102,241,0.35); color: #eef2ff; }
 }
 
-/* ── CSS Custom Properties: LIGHT (default) ─────────────────── */
 :root {
   --bg-page:          #fafafa;
   --bg-page-image:
     radial-gradient(ellipse 60% 45% at 50% 5%,  rgba(255,255,255,1) 0%, transparent 65%),
     linear-gradient(165deg, #f8fafc 0%, #ffffff 40%, #f1f5f9 100%);
-  --bg-surface-1:     #ffffff;   /* cards, tiles */
-  --bg-surface-2:     #f8fafc;   /* nested/hover fill */
-  --bg-surface-3:     #ffffff;   /* modals, dropdowns */
+  --bg-surface-1:     #ffffff;
+  --bg-surface-2:     #f8fafc;
+  --bg-surface-3:     #ffffff;
 
   --glass-bg:         rgba(255,255,255,0.75);
   --glass-bg-modal:   rgba(250,250,250,0.95);
@@ -65,7 +63,6 @@
   --font-mono-ui:     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-/* ── CSS Custom Properties: DARK ─────────────────────────────── */
 .dark {
   --bg-page:          #0a0d13;
   --bg-page-image:
@@ -90,7 +87,6 @@
   --scorecard-bronze: #fb923c;
 }
 
-/* ── Sector Cards ────────────────────────────────────────── */
 .sector-card {
   background:   var(--bg-surface-1);
   border:       1px solid var(--border-subtle);
@@ -151,7 +147,6 @@
     0 8px 28px rgba(244,63,94,0.12);
 }
 
-/* ── Card appear ─────────────────────────────────────────── */
 @keyframes cardAppear {
   from { opacity: 0; transform: translateY(14px) scale(0.97); }
   to   { opacity: 1; transform: translateY(0)    scale(1);    }
@@ -161,8 +156,6 @@
   opacity: 0;
 }
 
-/* ── iOS Period control ──────────────────────────────────── */
-/* ── Period control bar ─────────────────────────────────────── */
 /* Visual wrapper — provides the rounded pill-bar appearance.
    overflow is NOT set here (defaults to visible) so filter-button
    active-state shadows are never clipped by the container edge. */
@@ -275,7 +268,6 @@
     transform  0.15s var(--ease-back);
 }
 @media (max-width: 374px) {
-  /* Preserve the original Dashboard/Heatmap/Watchlist small-phone sizing. */
   .period-pill {
     padding: 5px 3px;
     font-size: 10px;
@@ -283,7 +275,6 @@
 }
 .dark .period-pill { color: rgba(226,232,240,0.55); }
 @media (min-width: 640px) {
-  /* Desktop: restore full size */
   .period-pill {
     padding: 7px 13px;
     font-size: 12px;
@@ -317,7 +308,6 @@
   }
 }
 
-/* ── Floating nav ────────────────────────────────────────── */
 .nav-glass {
   background: var(--glass-bg);
   backdrop-filter: var(--glass-blur-nav);
@@ -342,7 +332,6 @@
   box-shadow: 0 -1px 0 rgba(255,255,255,0.04) inset, 0 -2px 14px rgba(0,0,0,0.30);
 }
 
-/* ── Modal ───────────────────────────────────────────────── */
 @keyframes sheetUp {
   from { transform: translateY(100%); opacity: 0.3; }
   to   { transform: translateY(0);    opacity: 1;   }
@@ -379,7 +368,6 @@
   .install-banner { animation: modalPop 0.25s var(--ease-spring) forwards; }
 }
 
-/* ── Benchmark tiles ─────────────────────────────────────── */
 .bench-tile {
   background: var(--bg-surface-1);
   border:     1px solid var(--border-subtle);
@@ -406,7 +394,6 @@
               0 2px 8px rgba(0,0,0,0.25);
 }
 
-/* ── Breadth bar ─────────────────────────────────────────── */
 @keyframes breadthFill {
   from { width: 0; opacity: 0.5; }
   to   { opacity: 1; }
@@ -421,7 +408,6 @@
   box-shadow: inset 0 1px 3px rgba(0,0,0,0.5);
 }
 
-/* ── Badges ──────────────────────────────────────────────── */
 @keyframes hotGlow {
   0%, 100% { box-shadow: 0 2px 8px rgba(239,68,68,0.15); }
   50%      { box-shadow: 0 2px 18px rgba(239,68,68,0.3); }
@@ -439,7 +425,6 @@
 .rising-badge { animation: risingFloat 2.2s ease-in-out infinite; }
 .rank-change  { animation: rankPop    0.38s var(--ease-back) forwards; }
 
-/* ── Scorecard gold shine ────────────────────────────────── */
 @keyframes goldShine {
   0%   { background-position: -200% center; }
   100% { background-position:  200% center; }
@@ -455,7 +440,6 @@
 .scorecard-silver { color: var(--scorecard-silver); }
 .scorecard-bronze { color: var(--scorecard-bronze); }
 
-/* ── Sparklines ──────────────────────────────────────────── */
 @keyframes drawLine {
   from { stroke-dashoffset: 300; }
   to   { stroke-dashoffset: 0;   }
@@ -475,7 +459,6 @@
 .spark-area  { animation: fadeArea   1.1s ease forwards 0.35s; opacity: 0; }
 .pulse-blip  { animation: pulseRing  2.2s cubic-bezier(0.2,0.8,0.2,1) infinite; transform-origin: center; }
 
-/* ── Heatmap ─────────────────────────────────────────────── */
 .heat-cell {
   transition: opacity 0.14s ease, transform 0.16s var(--ease-back), box-shadow 0.2s ease;
 }
@@ -490,14 +473,11 @@
   box-shadow: 0 8px 24px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.18);
 }
 
-/* ── Misc ────────────────────────────────────────────────── */
 .tabular-nums { font-variant-numeric: tabular-nums; }
 
-/* ── Mobile landscape: compact header ───────────────────────────────────── */
 /* Targets short viewports (landscape mobile). iPad landscape is 1024px tall
    and won't match max-height: 500px, so desktop is unaffected.            */
 @media (orientation: landscape) and (max-height: 500px) {
-  /* Shrink hero title to save vertical space */
   .landscape-title {
     font-size: 1.25rem !important;
     line-height: 1.2 !important;

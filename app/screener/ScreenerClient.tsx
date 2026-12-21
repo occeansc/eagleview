@@ -62,7 +62,6 @@ export default function ScreenerClient({ holdings, sectors }: Props) {
   return (
     <div className="max-w-5xl mx-auto px-3 sm:px-6 py-6">
 
-      {/* Header */}
       <div className="mb-6">
         <h2 className="text-[22px] font-bold tracking-tight text-slate-900 dark:text-slate-100 mb-1">
           Stock Screener
@@ -76,7 +75,6 @@ export default function ScreenerClient({ holdings, sectors }: Props) {
         </p>
       </div>
 
-      {/* Filters panel */}
       <div
         className="rounded-[22px] p-4 mb-5 space-y-3"
         style={{
@@ -85,7 +83,6 @@ export default function ScreenerClient({ holdings, sectors }: Props) {
           boxShadow: 'var(--shadow-glass)',
         }}
       >
-        {/* Search */}
         <div className="relative">
           <SearchIcon size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
           <input
@@ -150,7 +147,6 @@ export default function ScreenerClient({ holdings, sectors }: Props) {
           </div>
         </div>
 
-        {/* Sector filter */}
         <select
           value={sector}
           onChange={e => setSector(e.target.value === 'all' ? 'all' : Number(e.target.value))}
@@ -161,7 +157,6 @@ export default function ScreenerClient({ holdings, sectors }: Props) {
         </select>
       </div>
 
-      {/* Results table */}
       <div
         className="rounded-[22px] overflow-hidden"
         style={{
@@ -308,7 +303,6 @@ export default function ScreenerClient({ holdings, sectors }: Props) {
         </div>
       </div>
 
-      {/* Load more */}
       {filtered.length > limit && (
         <div className="text-center mt-6">
           <button

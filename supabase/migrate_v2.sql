@@ -8,7 +8,6 @@ ALTER TABLE sectors ALTER COLUMN etf_ticker DROP NOT NULL;
 ALTER TABLE sectors DROP CONSTRAINT IF EXISTS sectors_etf_ticker_key;
 ALTER TABLE sectors DROP COLUMN IF EXISTS etf_ticker;
 
--- 2. Add name uniqueness
 ALTER TABLE sectors DROP CONSTRAINT IF EXISTS sectors_name_key;
 ALTER TABLE sectors ADD CONSTRAINT sectors_name_key UNIQUE (name);
 

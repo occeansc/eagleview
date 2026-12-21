@@ -58,7 +58,6 @@ export function renderBenchmarkSnapshot(input: ReturnType<typeof buildBenchmarkS
   setFont(ctx, 28, 600); ctx.fillStyle = p.muted
   ctx.fillText(`${input.periodName} return`, pad, hy + 48)
 
-  // Level / price tile
   const tileY = 424, tileH = 120
   rr(ctx, pad, tileY, width, tileH, 22)
   ctx.fillStyle = p.panel; ctx.fill(); ctx.strokeStyle = p.panelBorder; ctx.lineWidth = 2; ctx.stroke()

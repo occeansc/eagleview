@@ -84,18 +84,15 @@ export default function BenchmarkBar({ benchmarks, period }: Props) {
                 pos ? 'border-emerald-100/60' : 'border-rose-100/60'
               } text-left w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950`}
             >
-              {/* Base glow — magnitude-aware, always visible */}
               <span
                 className="absolute inset-0 rounded-[20px] overflow-hidden pointer-events-none"
                 style={{ background: baseGlow }}
               />
-              {/* Hover glow — amplified */}
               <span
                 className="absolute inset-0 rounded-[20px] overflow-hidden pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-500"
                 style={{ background: hoverGlow }}
               />
 
-              {/* Name + icon row */}
               <span className="flex items-center justify-between mb-1.5 relative z-10">
                 <span className="text-[9px] font-bold tracking-[0.09em] uppercase text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-slate-200 transition-colors">
                   {meta.short}

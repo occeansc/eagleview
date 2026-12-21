@@ -43,7 +43,6 @@ logging.basicConfig(
 )
 log = logging.getLogger(__name__)
 
-# ── Sector baskets ────────────────────────────────────────────────────────────
 SECTOR_STOCKS = [
     ('Semiconductors', [
         ('NVDA','NVIDIA'), ('AMD','Advanced Micro Devices'), ('AVGO','Broadcom'),
@@ -370,22 +369,21 @@ BENCHMARKS = [
 ]
 
 
-# ── Supabase HTTP client ──────────────────────────────────────────────────────
 class DB:
     def __init__(self, url: str, key: str):
         self.base = url.rstrip("/") + "/rest/v1"
         self.key  = key
-        self.rh   = {   # return=representation
+        self.rh   = {
             "apikey": key, "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
             "Prefer": "resolution=merge-duplicates,return=representation",
         }
-        self.mh   = {   # return=minimal
+        self.mh   = {
             "apikey": key, "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
             "Prefer": "return=minimal",
         }
-        self.ih   = {   # insert, ignore unique-constraint conflicts
+        self.ih   = {
             "apikey": key, "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
             "Prefer": "resolution=ignore-duplicates,return=minimal",
@@ -494,7 +492,6 @@ class DB:
         r.raise_for_status()
 
 
-# ── Price / return helpers ───────────────────────────────────────────────────
 def is_regular_market_open(now: datetime | None = None) -> bool:
     """Return True only during the regular NYSE/Nasdaq cash session.
 
@@ -879,7 +876,6 @@ def rank_by(sectors_map: dict, key: str) -> dict:
     return {sid: i + 1 for i, sid in enumerate(ordered)}
 
 
-# ── Main ──────────────────────────────────────────────────────────────────────
 def main():
     log.info("══ Eagleview v4.6.5 Data Sync ══")
 
@@ -921,7 +917,6 @@ def main():
 
     db = DB(url, key)
 
-    # ── Connectivity check ────────────────────────────────────────────────────
     try:
         db.get("sectors", "limit=1")
         log.info("DB connection OK")
@@ -955,9 +950,6 @@ def main():
     old_year_ranks         = rank_by(old_state, "year_pct")
     old_five_year_ranks    = rank_by(old_state, "five_year_pct")
 
-    # ══════════════════════════════════════════════════════════════════════════
-    # PHASE 2 — Batch download all tickers
-    # ══════════════════════════════════════════════════════════════════════════
     log.info("── Phase 2: Downloading market data ──")
     all_tickers = list(
         {t for _, stocks in SECTOR_STOCKS for t, _ in stocks}
@@ -979,7 +971,7 @@ def main():
         except Exception as e:
             log.warning(f"  Download attempt {attempt}/3 failed: {e}")
             if attempt < 3:
-                time.sleep(15 * attempt)   # 15s, then 30s
+                time.sleep(15 * attempt)
     if closes is None:
         log.error("  All download attempts failed — aborting")
         sys.exit(1)
@@ -1060,19 +1052,16 @@ def main():
 
     log.info("── Phase 3: Computing sector returns & breadth ──")
 
-    # Map: sector_name → computed data
     sector_computed: dict[str, dict] = {}
 
     for sector_name, stocks in SECTOR_STOCKS:
         try:
-            # Ensure sector exists in DB, get id
             rows      = db.upsert("sectors", {
                 "name":       sector_name,
                 "updated_at": datetime.now(timezone.utc).isoformat(),
             }, "name")
             sector_id = rows[0]["id"]
 
-            # Per-stock returns
             stock_rows = []
             for ticker, company in stocks:
                 ret = ticker_returns.get(ticker, {})
@@ -1088,7 +1077,6 @@ def main():
                         row["price"] = price_map[ticker]
                     stock_rows.append(row)
 
-            # Equal-weighted sector averages
             rets = {
                 "day_pct":     safe_avg([s.get("day_pct")     for s in stock_rows]),
                 "week_pct":    safe_avg([s.get("week_pct")    for s in stock_rows]),
@@ -1130,7 +1118,6 @@ def main():
     # ══════════════════════════════════════════════════════════════════════════
     log.info("── Phase 4: Computing cross-sector ranks ──")
 
-    # Build id→returns map for ranking
     returns_by_id = {
         sc["sector_id"]: sc["rets"]
         for sc in sector_computed.values()
@@ -1206,7 +1193,6 @@ def main():
             old_streak   = old.get("streak") or 0
             new_streak   = (old_streak + 1) if ytd_positive else 0
 
-            # New ranks for this sector
             new_day_rank          = new_day_ranks.get(sector_id)
             new_ytd_rank          = new_ytd_ranks.get(sector_id)
             new_week_rank         = new_week_ranks.get(sector_id)
@@ -1216,13 +1202,10 @@ def main():
             new_year_rank         = new_year_ranks.get(sector_id)
             new_five_year_rank    = new_five_year_ranks.get(sector_id)
 
-            # Patch: write all new data in one call
             patch_result = db.patch("sectors", {"id": sector_id}, {
-                # Returns
                 **rets,
                 # Note: half_year_pct comes from rets via **rets
                 "stock_count":    sc["stock_count"],
-                # Ranks
                 "day_rank":          new_day_rank,
                 "ytd_rank":          new_ytd_rank,
                 "week_rank":         new_week_rank,
@@ -1231,7 +1214,6 @@ def main():
                 "half_year_rank":    new_half_year_rank,
                 "year_rank":         new_year_rank,
                 "five_year_rank":    new_five_year_rank,
-                # Rank deltas
                 "day_rank_change":     rank_delta(old_day_ranks,     new_day_ranks,     sector_id),
                 "ytd_rank_change":     rank_delta(old_ytd_ranks,     new_ytd_ranks,     sector_id),
                 "week_rank_change":    rank_delta(old_week_ranks,    new_week_ranks,    sector_id),
@@ -1240,9 +1222,7 @@ def main():
                 "half_year_rank_change":    rank_delta(old_half_year_ranks, new_half_year_ranks, sector_id),
                 "year_rank_change":         rank_delta(old_year_ranks,      new_year_ranks,      sector_id),
                 "five_year_rank_change":    rank_delta(old_five_year_ranks, new_five_year_ranks, sector_id),
-                # Streak
                 "streak": new_streak,
-                # Breadth
                 "breadth_1d":  sc["breadth_1d"],
                 "breadth_1w":  sc["breadth_1w"],
                 "breadth_1m":  sc["breadth_1m"],
@@ -1251,7 +1231,6 @@ def main():
                 "breadth_1y":  sc["breadth_1y"],
                 "breadth_5y":  sc["breadth_5y"],
                 "breadth_ytd": sc["breadth_ytd"],
-                # Previous values (for momentum delta in UI)
                 "prev_day_pct":     old.get("day_pct"),
                 "prev_week_pct":    old.get("week_pct"),
                 "prev_month_pct":   old.get("month_pct"),
@@ -1263,7 +1242,6 @@ def main():
                 "updated_at":       datetime.now(timezone.utc).isoformat(),
             })
 
-            # Verify write
             saved_ytd = patch_result[0].get("ytd_pct") if patch_result else None
             ok_mark   = "✓" if saved_ytd is not None else "⚠ ytd_pct=NULL"
 
@@ -1291,7 +1269,6 @@ def main():
             log.error(f"  ✗ {sector_name}: {e}")
             sector_fail.append(sector_name)
 
-    # ── Benchmarks ────────────────────────────────────────────────────────────
     log.info("── Benchmarks ──")
     for bm in BENCHMARKS:
         r = ticker_returns.get(bm["ticker"], {})

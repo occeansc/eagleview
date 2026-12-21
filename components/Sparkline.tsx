@@ -24,12 +24,10 @@ export default function Sparkline({ snapshots, positive, width = 80, height = 26
   const xs = points.map((_, i) => pad + (i / (points.length - 1)) * (width - pad * 2))
   const ys = points.map(v => pad + height - pad * 2 - ((v - min) / range) * (height - pad * 2))
 
-  // Line path
   const linePath = xs
     .map((x, i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(2)},${ys[i].toFixed(2)}`)
     .join(' ')
 
-  // Area path — close down to bottom
   const areaPath =
     linePath +
     ` L${xs[xs.length - 1].toFixed(2)},${height - pad}` +
@@ -53,14 +51,12 @@ export default function Sparkline({ snapshots, positive, width = 80, height = 26
         </linearGradient>
       </defs>
 
-      {/* Area fill */}
       <path
         d={areaPath}
         fill={`url(#${gradId})`}
         className="spark-area"
       />
 
-      {/* Line */}
       <path
         d={linePath}
         fill="none"
@@ -71,7 +67,6 @@ export default function Sparkline({ snapshots, positive, width = 80, height = 26
         className="spark-line"
       />
 
-      {/* Terminal dot */}
       <circle
         cx={xs[xs.length - 1]}
         cy={ys[ys.length - 1]}

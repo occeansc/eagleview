@@ -25,14 +25,14 @@ export function useWatchlist() {
       // Retire the old sector-pinned watchlist quietly. The watchlist is now
       // ticker-first, so stale sector IDs should not keep sectors appearing.
       localStorage.removeItem(LEGACY_SECTOR_KEY)
-    } catch { /* ignore */ }
+    } catch {  }
     setReady(true)
   }, [])
 
   const save = useCallback((next: string[]) => {
     const clean = Array.from(new Set(next.map(normalizeTicker).filter(Boolean)))
     setTickers(clean)
-    try { localStorage.setItem(KEY, JSON.stringify(clean)) } catch { /* ignore */ }
+    try { localStorage.setItem(KEY, JSON.stringify(clean)) } catch {  }
   }, [])
 
   const toggle = useCallback((ticker: string) => {
@@ -42,7 +42,7 @@ export function useWatchlist() {
       const next = prev.includes(normalized)
         ? prev.filter(x => x !== normalized)
         : [...prev, normalized]
-      try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* ignore */ }
+      try { localStorage.setItem(KEY, JSON.stringify(next)) } catch {  }
       return next
     })
   }, [])

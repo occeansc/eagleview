@@ -78,7 +78,6 @@ export default function EarningsClient({ earnings, holdings, today: serverToday 
   return (
     <div className="max-w-5xl mx-auto px-3 sm:px-6 py-6">
 
-      {/* Header */}
       <div className="mb-6">
         <h2 className="text-[22px] font-bold tracking-tight text-slate-900 dark:text-slate-100 mb-1">
           Earnings Calendar
@@ -88,7 +87,6 @@ export default function EarningsClient({ earnings, holdings, today: serverToday 
         </p>
       </div>
 
-      {/* Filters panel */}
       <div
         className="rounded-[22px] p-4 mb-5 space-y-3"
         style={{
@@ -118,7 +116,6 @@ export default function EarningsClient({ earnings, holdings, today: serverToday 
         </select>
       </div>
 
-      {/* Grouped results */}
       {grouped.length === 0 ? (
         <div className="text-center py-16">
           <CalendarIcon size={28} className="mx-auto mb-3 text-slate-200 dark:text-slate-700" />
@@ -206,7 +203,6 @@ export default function EarningsClient({ earnings, holdings, today: serverToday 
         </div>
       )}
 
-      {/* Footer */}
       <div className="mt-6 flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500">
         <span>Eagleview v{APP_VERSION}</span>
         {lastSynced && (

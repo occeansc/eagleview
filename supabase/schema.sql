@@ -3,8 +3,6 @@
 --  Run this once in: Supabase → SQL Editor → New Query
 -- ═══════════════════════════════════════════════
 
--- ── Tables ───────────────────────────────────────
-
 CREATE TABLE IF NOT EXISTS sectors (
   id           SERIAL PRIMARY KEY,
   name         TEXT        NOT NULL,

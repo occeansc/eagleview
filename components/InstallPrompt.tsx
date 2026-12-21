@@ -25,7 +25,6 @@ function detectPlatform(): Platform {
 function isStandalone(): boolean {
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
-    // iOS Safari exposes this non-standard property
     (window.navigator as unknown as { standalone?: boolean }).standalone === true
   )
 }

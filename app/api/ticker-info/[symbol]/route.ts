@@ -9,10 +9,10 @@ export interface TickerInfo {
   country:      string | null
   website:      string | null
   marketCap:    string | null           // Yahoo's own pre-formatted string, e.g. "3.45T"
-  peRatio:      number | null           // trailing P/E, rounded to 1 decimal
-  priceToBook:  number | null           // positive ratio with positive book value
+  peRatio:      number | null
+  priceToBook:  number | null
   technicals:   Technicals | null       // trading stats computed from the daily chart
-  nextEarnings: string | null           // ISO date, e.g. "2026-07-22"
+  nextEarnings: string | null
   earningsTime: 'bmo' | 'amc' | 'unspecified' | null
 }
 
@@ -260,7 +260,7 @@ async function fetchTechnicals(symbol: string): Promise<Technicals | null> {
       const parsed = parseDailyBars(JSON.parse(text), symbol)
       const out = parsed ? computeTechnicals(parsed) : null
       if (out) return out
-    } catch { /* try the next host */ } finally { clearTimeout(timer) }
+    } catch {  } finally { clearTimeout(timer) }
   }
   return null
 }
@@ -320,7 +320,6 @@ async function fetchYahooPageMeta(symbol: string): Promise<string | null> {
   } catch { return null }
 }
 
-/* ── Layer 3: Wikipedia — true last resort ──────────────────────────────── */
 async function fetchWikipediaByTitle(title: string): Promise<{ extract: string; description?: string } | null> {
   try {
     const res = await fetch(

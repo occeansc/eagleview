@@ -197,7 +197,6 @@ function drawChart(
   ctx: Ctx, p: Palette, accent: string, h: HistoryPayload | null,
   baseline: number | null, box: { x: number; y: number; w: number; h: number },
 ) {
-  // Panel
   rr(ctx, box.x, box.y, box.w, box.h, 28)
   ctx.fillStyle = p.panel
   ctx.fill()
@@ -218,10 +217,10 @@ function drawChart(
   const padX = 36
   const px0 = box.x + padX
   const px1 = box.x + box.w - padX
-  const axisH = 72                       // date strip inside the panel
+  const axisH = 72
   const plotBottom = box.y + box.h - axisH
-  const py0 = box.y + 24 + 56            // room for the high label
-  const py1 = plotBottom - 56            // room for the low label
+  const py0 = box.y + 24 + 56
+  const py1 = plotBottom - 56
 
   const pts = h.points
   const t0 = pts[0][0]
@@ -238,7 +237,6 @@ function drawChart(
   const X = (t: number) => px0 + ((t - t0) / (t1 - t0 || 1)) * (px1 - px0)
   const Y = (v: number) => py1 - ((v - dLo) / span) * (py1 - py0)
 
-  // Gridlines
   ctx.save()
   ctx.strokeStyle = p.line
   ctx.lineWidth = 2
@@ -250,7 +248,6 @@ function drawChart(
   }
   ctx.restore()
 
-  // Baseline (start / previous close) reference
   if (baseline !== null) {
     ctx.save()
     ctx.strokeStyle = rgba(accent, 0.45)
@@ -261,7 +258,6 @@ function drawChart(
     ctx.restore()
   }
 
-  // Area
   const area = ctx.createLinearGradient(0, py0, 0, py1 + 10)
   area.addColorStop(0, rgba(accent, p.shadowGlow ? 0.30 : 0.22))
   area.addColorStop(1, rgba(accent, 0))
@@ -273,7 +269,6 @@ function drawChart(
   ctx.fillStyle = area
   ctx.fill()
 
-  // Line (with soft glow on dark)
   ctx.save()
   ctx.beginPath()
   pts.forEach(([t, c], i) => (i === 0 ? ctx.moveTo(X(t), Y(c)) : ctx.lineTo(X(t), Y(c))))
@@ -285,7 +280,6 @@ function drawChart(
   ctx.stroke()
   ctx.restore()
 
-  // High / low labels
   const label = (idx: number, text: string, above: boolean) => {
     const x = X(pts[idx][0])
     const y = Y(pts[idx][1])
@@ -303,7 +297,6 @@ function drawChart(
   if (hiI !== pts.length - 1 || pts.length < 3) label(hiI, `High ${fmtCardPrice(hi)}`, true)
   if (loI !== pts.length - 1 && loI !== hiI) label(loI, `Low ${fmtCardPrice(lo)}`, false)
 
-  // End marker
   const ex = X(t1)
   const ey = Y(pts[pts.length - 1][1])
   ctx.beginPath(); ctx.arc(ex, ey, 22, 0, Math.PI * 2); ctx.fillStyle = rgba(accent, 0.22); ctx.fill()
@@ -391,7 +384,6 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
   ctx.fillStyle = p.text
   ctx.fillText(numText, nx, priceY)
 
-  // ── Change row ───────────────────────────────────────────────────────────
   const rowY = priceY + 36
   if (change) {
     const pctText = fmtSigned(change.pct, Math.abs(change.pct) >= 100 ? 1 : 2, '%')
@@ -400,7 +392,6 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
     const chipW = 30 + 34 + pw + 30
     rr(ctx, PAD, rowY, chipW, 72, 22)
     ctx.fillStyle = rgba(accent, 0.15); ctx.fill()
-    // triangle
     const tx = PAD + 30, ty = rowY + 36
     ctx.beginPath()
     if (dir === 'down') { ctx.moveTo(tx, ty - 9); ctx.lineTo(tx + 24, ty - 9); ctx.lineTo(tx + 12, ty + 10) }
@@ -424,14 +415,12 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
     ctx.textBaseline = 'alphabetic'
   }
 
-  // ── Chart ────────────────────────────────────────────────────────────────
   drawChart(ctx, p, accent, input.history, change ? change.baseline : null, { x: PAD, y: 476, w: CW, h: 620 })
 
   // Preserve the provider bar timestamp for the understated footer.
   const stamp = input.history?.points.length ? new Date(input.history.points[input.history.points.length - 1][0] * 1000) : null
   const asOf = formatEasternStamp(stamp)
 
-  // ── Performance tiles ────────────────────────────────────────────────────
   const n = input.perf.length || 1
   const gap = 12
   const tileW = (CW - gap * (n - 1)) / n
@@ -454,7 +443,6 @@ export async function renderSnapshot(input: SnapshotInput): Promise<Blob> {
     ctx.fillText(txt, x + 16, tileY + 80)
   })
 
-  // ── Footer ───────────────────────────────────────────────────────────────
   ctx.fillStyle = p.line
   ctx.fillRect(PAD, 1262, CW, 2)
   ctx.fillStyle = p.faint

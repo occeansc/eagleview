@@ -20,10 +20,10 @@ const SectorShareSheet = dynamic(() => import('./SectorShareSheet'), { ssr: fals
 
 /** Optional: lets the modal step through the sectors of the list it was opened from. */
 export interface SectorPager {
-  index:   number          // 0-based position in the list
+  index:   number
   total:   number
-  onPrev?: () => void      // absent on the first sector
-  onNext?: () => void      // absent on the last sector
+  onPrev?: () => void
+  onNext?: () => void
 }
 
 interface Props {
@@ -159,7 +159,6 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
     : 'text-rose-600 dark:text-rose-400 drop-shadow-[0_2px_6px_rgba(244,63,94,0.12)]'
   const streak        = sector.streak ?? 0
 
-  // Detect RISING — same logic as SectorCard/SectorGrid
   const periodRankVal =
     localPeriod === '1D' ? (sector.day_rank       ?? 999) :
     localPeriod === '1W' ? (sector.week_rank      ?? 999) :
@@ -175,9 +174,9 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
   // All others use performance direction: emerald for positive, rose for negative
   const magnitude  = Math.abs(sectorVal ?? 0)
   const gradAlpha  = sectorVal === null ? 0 : Math.min(0.08 + (magnitude / 100) * 0.16, 0.22)
-  const gradRgb    = isRisingSector ? '56,189,248'       // sky-400
-                   : pos            ? '16,185,129'       // emerald
-                   :                  '244,63,94'        // rose
+  const gradRgb    = isRisingSector ? '56,189,248'
+                   : pos            ? '16,185,129'
+                   :                  '244,63,94'
   const headerBg   = `linear-gradient(180deg, rgba(${gradRgb},${gradAlpha}) 0%, rgba(255,255,255,0) 100%)`
   const handlePill = isRisingSector ? 'bg-sky-300/50 dark:bg-sky-400/50'
                    : pos            ? 'bg-emerald-300/50 dark:bg-emerald-400/50'
@@ -258,7 +257,6 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
       style={{ background: 'rgba(15,23,42,0.55)', backdropFilter: 'blur(8px)' }}
       onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}
     >
-      {/* Sheet / card */}
       <div
         ref={sheetRef} tabIndex={-1}
         role="dialog" aria-modal={!selectedTicker && !shareOpen || undefined} aria-label={`${sector.name} sector`}
@@ -299,7 +297,6 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
             {pager && <span className="sr-only" aria-live="polite">Sector {pager.index + 1} of {pager.total}</span>}
           </div>
 
-          {/* ── Sticky header ────────────────────── */}
           <div className="px-6 pt-4 sm:pt-6 pb-5 border-b border-slate-100/70 dark:border-white/10 relative">
             <button
               onClick={onClose}
@@ -397,12 +394,10 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
               )}
             </div>
           </div>
-        </div>{/* end gradient top section */}
+        </div>
 
-        {/* ── Scrollable body ─────────────────── */}
         <div className="overflow-y-auto flex-1 overscroll-contain bg-white dark:bg-slate-900" data-sector-scroll ref={scrollRef}>
 
-          {/* vs Market */}
           <div className="px-6 pt-4 pb-3.5 bg-[#FCFCFD] dark:bg-white/[0.02] border-b border-slate-100 dark:border-white/10">
             <p className="text-[9px] font-bold tracking-[0.09em] uppercase text-slate-400 dark:text-slate-500 mb-2.5">
               vs Market
@@ -415,7 +410,6 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
             />
           </div>
 
-          {/* Inside the sector */}
           {spread && (
             <div className="px-6 pt-4 pb-3.5 border-b border-slate-100 dark:border-white/10">
               <div className="grid grid-cols-3 gap-2">
@@ -436,9 +430,7 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
             </div>
           )}
 
-          {/* Stocks */}
           <div className="pb-6">
-            {/* Sticky table header */}
             <div className="sticky top-0 z-10 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-100 dark:border-white/10 px-6 py-3 flex items-center justify-between">
               <p className="text-[13px] font-bold text-slate-800 dark:text-slate-200">
                 Assessed Assets
@@ -462,7 +454,6 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
               )}
             </div>
 
-            {/* Column labels */}
             {!loading && sorted.length > 0 && (
               <div className="flex items-center gap-2 px-6 pt-3 pb-1">
                 <span className="w-5 shrink-0" />
@@ -519,7 +510,6 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
           </div>
         </div>
 
-        {/* Footer */}
         <div className="px-6 py-3 border-t border-slate-100 dark:border-white/10 bg-white dark:bg-slate-900 shrink-0 flex items-center justify-between">
           <p className="text-[10px] text-slate-400 dark:text-slate-500">
             Eagleview v{APP_VERSION} · Yahoo Finance
@@ -530,7 +520,7 @@ function ModalContent({ sector, period, benchmarks, onClose, pager }: Props) {
             {refreshing && holdingsSync && <span role="status" className="block">Cached holdings · Last sync: {formatSyncTime(holdingsSync)} · Refreshing</span>}
           </p>
         </div>
-        </div>{/* end swipe-animated content */}
+        </div>
       </div>
 
     </div>

@@ -95,7 +95,6 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
       )
     : null
 
-  // ── Filtered display set ──────────────────────────────────────
   const displayed = useMemo(() => {
     if (filterMode === 'hot')     return sorted.slice(0, 2)
     if (filterMode === 'rising')  return sorted.filter(s => (getRankChange(s, period) ?? 0) >= RISING_THRESHOLD)
@@ -135,7 +134,6 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
   return (
     <div className="max-w-[1440px] mx-auto px-3 sm:px-6 xl:px-8 py-6">
 
-      {/* ── Header ─────────────────────────────── */}
       <div className="dashboard-header-row flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2.5 mb-1.5">
@@ -220,10 +218,8 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
         </div>
       </div>
 
-      {/* ── Market Pulse ────────────────────────── */}
       <BenchmarkBar benchmarks={benchmarks} period={period} />
 
-      {/* ── Rankings divider ─────────────────────── */}
       <div className="flex items-center gap-3 mb-4">
         <span className="text-[10px] font-bold tracking-wide text-slate-400 dark:text-slate-500 uppercase whitespace-nowrap flex items-center gap-1.5">
           {filterMode === 'hot'     && <FlameIcon size={11} className="text-orange-500" />}
@@ -245,7 +241,6 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
         )}
       </div>
 
-      {/* ── Grid ────────────────────────────────── */}
       {sectors.length === 0 ? (
         <div className="text-center py-20">
           <EagleIcon size={48} className="mx-auto mb-4 text-slate-200 dark:text-slate-700" />
@@ -299,7 +294,6 @@ export default function SectorGrid({ sectors, benchmarks, snapshots }: Props) {
 
       <BadgeLegend showHot={anyHot} showRising={anyRising} showFalling={anyFalling} showGold={anyGold} showSilver={anySilver} showBronze={anyBronze} open={guideOpen} onOpen={openGuide} onClose={closeGuide} guideId={guideId} returnFocus={guideTrigger} />
 
-      {/* ── Modal ───────────────────────────────── */}
       {selected && (
         <HoldingsModal
           sector={sectors.find(s => s.id === selected.id) ?? selected}

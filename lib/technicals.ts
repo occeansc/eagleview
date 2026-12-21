@@ -3,7 +3,7 @@
 // Anything the data cannot support is null; nothing is estimated.
 
 export interface DailyBar {
-  t: number              // session open, seconds
+  t: number
   h: number
   l: number
   c: number
@@ -21,8 +21,8 @@ export interface ParsedBars {
 export interface Technicals {
   price:        number
   currency:     string | null
-  volatility20: number | null   // annualised realised volatility, %
-  atr14Pct:     number | null   // Wilder ATR as % of price
+  volatility20: number | null
+  atr14Pct:     number | null
   rsi14:        number | null
   relVolume:    number | null   // last completed session volume ÷ average of the 20 sessions before it
   ma20DistPct:  number | null   // price vs 20D / 50D / 200D simple average, %
@@ -30,7 +30,7 @@ export interface Technicals {
   ma200DistPct: number | null
   high52:       number | null
   low52:        number | null
-  rangePos52:   number | null   // 0 at the 52W low … 100 at the 52W high
+  rangePos52:   number | null
   fromHigh52:   number | null   // % below the 52W high (≤ 0)
   asOf:         string
 }

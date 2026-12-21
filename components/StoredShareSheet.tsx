@@ -196,7 +196,6 @@ export default function StoredShareSheet({ name, kind, filenamePrefix, note, ren
     >
       <div className="modal-sheet relative w-full sm:max-w-md sm:rounded-[28px] rounded-t-[28px] flex flex-col overflow-hidden bg-white dark:bg-slate-900 max-h-[94dvh]">
 
-        {/* Header */}
         <div className="shrink-0 px-5 pt-4 pb-3 flex items-center justify-between">
           <div className="sm:hidden absolute left-1/2 -translate-x-1/2 top-2 w-10 h-1 rounded-full bg-slate-300/60 dark:bg-slate-600/60" />
           <div className="flex items-center gap-2 pt-1">
@@ -214,7 +213,6 @@ export default function StoredShareSheet({ name, kind, filenamePrefix, note, ren
 
         <div className="overflow-y-auto overscroll-contain px-5 pt-1.5 pb-5">
 
-          {/* Preview */}
           <div className="relative mx-auto w-full flex justify-center">
             <div
               className="relative rounded-[18px] overflow-hidden shadow-[0_10px_40px_rgba(0,0,0,0.25)] ring-1 ring-black/10 dark:ring-white/10 bg-slate-100 dark:bg-slate-800"
@@ -237,7 +235,6 @@ export default function StoredShareSheet({ name, kind, filenamePrefix, note, ren
             </div>
           </div>
 
-          {/* Range + theme */}
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <div data-no-swipe className="w-full flex items-center justify-between overflow-x-auto p-1 rounded-[12px] bg-slate-100 dark:bg-white/5">
               {SECTOR_PERIODS.map(r => (
@@ -256,7 +253,6 @@ export default function StoredShareSheet({ name, kind, filenamePrefix, note, ren
             </button>
           </div>
 
-          {/* Actions */}
           <div className="mt-4 flex items-center gap-2.5">
             {canShareFile ? (
               <>
@@ -303,7 +299,6 @@ export default function StoredShareSheet({ name, kind, filenamePrefix, note, ren
           </p>
         </div>
 
-        {/* Toast */}
         {toast && (
           <div
             className="absolute left-1/2 -translate-x-1/2 bottom-24 px-3.5 py-2 rounded-full bg-slate-900/95 dark:bg-white/95 text-white dark:text-slate-900 text-[12px] font-bold shadow-lg pointer-events-none"

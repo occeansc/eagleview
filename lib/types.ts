@@ -1,7 +1,3 @@
-// ─────────────────────────────────────────────────────────────────────────────
-//  Eagleview v4.0 — Type System
-// ─────────────────────────────────────────────────────────────────────────────
-
 /**
  * Any object that carries period return values.
  * Used by getPeriodValue() — accepts Sector, SectorHolding, or Benchmark
@@ -12,9 +8,9 @@ export interface HasPeriodValues {
   week_pct:       number | null
   month_pct:      number | null
   quarter_pct:    number | null
-  half_year_pct:  number | null   // 6M
-  year_pct:       number | null   // 1Y
-  five_year_pct:  number | null   // 5Y
+  half_year_pct:  number | null
+  year_pct:       number | null
+  five_year_pct:  number | null
   ytd_pct:        number | null
 }
 
@@ -23,41 +19,38 @@ export interface Sector extends HasPeriodValues {
   name:         string
   stock_count:  number | null
   updated_at:   string
-  // v3.0 ranks
   day_rank:            number | null
   ytd_rank:            number | null
   week_rank:           number | null
   month_rank:          number | null
   quarter_rank:        number | null
-  half_year_rank:      number | null   // 6M
-  year_rank:           number | null   // 1Y
-  five_year_rank:      number | null   // 5Y
+  half_year_rank:      number | null
+  year_rank:           number | null
+  five_year_rank:      number | null
   day_rank_change:     number | null
   ytd_rank_change:     number | null
   week_rank_change:    number | null
   month_rank_change:   number | null
   quarter_rank_change:      number | null
-  half_year_rank_change:    number | null   // 6M
-  year_rank_change:         number | null   // 1Y
-  five_year_rank_change:    number | null   // 5Y
-  // v3.0 streak + breadth
+  half_year_rank_change:    number | null
+  year_rank_change:         number | null
+  five_year_rank_change:    number | null
   streak:       number | null
   breadth_1d:   number | null
   breadth_1w:   number | null
   breadth_1m:   number | null
   breadth_3m:   number | null
-  breadth_6m:   number | null   // 6M
-  breadth_1y:   number | null   // 1Y
-  breadth_5y:   number | null   // 5Y
+  breadth_6m:   number | null
+  breadth_1y:   number | null
+  breadth_5y:   number | null
   breadth_ytd:  number | null
-  // v3.0 previous values for momentum delta
   prev_day_pct:     number | null
   prev_week_pct:    number | null
   prev_month_pct:   number | null
   prev_quarter_pct:    number | null
-  prev_half_year_pct:  number | null   // 6M
-  prev_year_pct:       number | null   // 1Y
-  prev_five_year_pct:  number | null   // 5Y
+  prev_half_year_pct:  number | null
+  prev_year_pct:       number | null
+  prev_five_year_pct:  number | null
   prev_ytd_pct:        number | null
 }
 
@@ -67,7 +60,6 @@ export interface SectorHolding extends HasPeriodValues {
   ticker:          string
   company_name:    string
   price:           number | null
-  // joined (available in screener)
   sectors?: { name: string }
 }
 
@@ -90,7 +82,7 @@ export interface TickerEarnings {
   ticker:        string
   company_name:  string
   sector_name:   string | null
-  earnings_date: string | null   // ISO date, e.g. "2026-07-22"
+  earnings_date: string | null
   earnings_time: EarningsTime
   updated_at:    string
 }
@@ -112,8 +104,6 @@ export const PERIOD_LABELS: Record<Period, string> = {
   '1Y':  '1 Year',
   '5Y':  '5 Years',
 }
-
-// ─── Period helpers ───────────────────────────────────────────────────────────
 
 export function getPeriodValue(s: HasPeriodValues, period: Period): number | null {
   switch (period) {
@@ -190,8 +180,6 @@ export function computeScorecard(sector: Sector, spx: Benchmark | undefined): Sc
   return null
 }
 
-// ─── Market Regime ────────────────────────────────────────────────────────────
-
 const GROWTH_SECTORS = new Set([
   'Semiconductors', 'Software & Cloud', 'AI & Machine Learning',
   'Digital Assets & Crypto', 'Space & Satellites', 'Photonics & Optical',
@@ -238,8 +226,6 @@ export function formatStreak(streak: number | null | undefined): string {
   return streak > STREAK_DISPLAY_CAP ? `${STREAK_DISPLAY_CAP}+` : String(streak)
 }
 
-// ─── Price formatting ─────────────────────────────────────────────────────────
-
 export function formatPrice(price: number | null): string {
   if (price === null) return '—'
   if (price >= 1000) return `$${price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -247,8 +233,6 @@ export function formatPrice(price: number | null): string {
   if (price >= 1)    return `$${price.toFixed(3)}`
   return `$${price.toFixed(4)}`
 }
-
-// ─── Dollar move ──────────────────────────────────────────────────────────────
 
 /** Price change in dollars implied by the latest price and a percentage return:
  *  price − price ÷ (1 + pct/100). Null when either input is missing or impossible. */
@@ -270,8 +254,6 @@ export function formatDollarChange(change: number | null): string {
   const sign = rounded === 0 ? '' : change < 0 ? '−' : '+'
   return `${sign}$${body}`
 }
-
-// ─── Inside a sector ──────────────────────────────────────────────────────────
 
 export interface SectorSpread {
   count:   number

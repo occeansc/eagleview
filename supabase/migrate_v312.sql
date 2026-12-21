@@ -12,7 +12,6 @@ ALTER TABLE sector_holdings
 ALTER TABLE sector_snapshots
   ADD COLUMN IF NOT EXISTS avg_price DECIMAL(12,4);
 
--- Verify
 SELECT column_name, data_type
 FROM information_schema.columns
 WHERE table_name = 'sector_holdings'

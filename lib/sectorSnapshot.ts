@@ -14,17 +14,17 @@ import type { Benchmark, Period, Sector, SectorHolding } from './types'
 
 export interface SectorSnapshotInput {
   name:       string
-  periodLabel: string                       // e.g. "3M"
-  periodName:  string                       // e.g. "3 Months"
+  periodLabel: string
+  periodName:  string
   returns:    { label: string; value: number | null; selected: boolean }[]
-  value:      number | null                 // selected-period sector return
+  value:      number | null
   rank:       number | null
-  rankChange: number | null                 // positive = moved up
-  momentum:   number | null                 // change vs previous sync, % points
-  breadth:    number | null                 // % of holdings up
+  rankChange: number | null
+  momentum:   number | null
+  breadth:    number | null
   up:         number
   down:       number
-  alpha:      number | null                 // sector minus S&P 500
+  alpha:      number | null
   leaders:    { ticker: string; value: number }[]
   laggards:   { ticker: string; value: number }[]
   theme:      SnapshotTheme
@@ -139,8 +139,8 @@ export function drawBars(
 
   const padX = 24
   const colW = (box.w - padX * 2) / items.length
-  const axisH = 96                                 // period-label strip
-  const labelRoom = 46                             // value label above / below a bar
+  const axisH = 96
+  const labelRoom = 46
   const plotTop = box.y + 30
   const plotBottom = box.y + box.h - axisH
   const py0 = plotTop + labelRoom
@@ -158,7 +158,6 @@ export function drawBars(
   const zero = Y(0)
   const x0 = box.x + padX, x1 = box.x + box.w - padX
 
-  // Selected-period column
   items.forEach((it, i) => {
     if (!it.selected) return
     rr(ctx, x0 + colW * i + 6, box.y + 14, colW - 12, box.h - 28, 20)
@@ -207,7 +206,6 @@ export function drawBars(
       ctx.fillText(txt, cx, labelY, colW - 8)
     }
 
-    // Period label (axis strip) + selected marker
     ctx.fillStyle = sel ? p.text : p.faint
     setFont(ctx, 23, 800)
     const lw = Array.from(it.label).reduce((t, ch) => t + ctx.measureText(ch).width, 0) + 2 * (it.label.length - 1)
@@ -247,7 +245,6 @@ function drawMovers(
     ctx.fillText(fmtPct(r.value), x + w - 24, ly)
   })
   ctx.textAlign = 'left'
-  // tone dot
   ctx.beginPath(); ctx.arc(x + w - 30, y + 30, 7, 0, Math.PI * 2); ctx.fillStyle = tone; ctx.fill()
 }
 
@@ -269,13 +266,11 @@ export function renderSectorSnapshot(input: SectorSnapshotInput): Promise<Blob> 
   ctx.textBaseline = 'alphabetic'
   drawCardHeader(ctx, p, accent, 'SECTOR')
 
-  // Sector name
   const ns = fitSize(ctx, input.name, CW, 66, 34, 800)
   setFont(ctx, ns, 800)
   ctx.fillStyle = p.text
   ctx.fillText(ellipsize(ctx, input.name, CW), PAD, 214)
 
-  // Headline return
   const headline = v === null ? 'N/A' : fmtSigned(v, 2, '%')
   const hs = fitSize(ctx, headline, CW, 112, 64, 800)
   setFont(ctx, hs, 800)
@@ -287,10 +282,8 @@ export function renderSectorSnapshot(input: SectorSnapshotInput): Promise<Blob> 
   ctx.fillStyle = p.muted
   ctx.fillText(`${input.periodName} average return`, PAD, hy + 48)
 
-  // Returns bar chart
   drawBars(ctx, p, accent, input.returns, { x: PAD, y: 420, w: CW, h: 496 })
 
-  // Stat tiles: breadth + alpha
   const tileY = 944, tileH = 108, gap = 16
   const tw = (CW - gap) / 2
 
@@ -322,12 +315,10 @@ export function renderSectorSnapshot(input: SectorSnapshotInput): Promise<Blob> 
     ctx.fillStyle = p.faint; setFont(ctx, 26, 700); ctx.fillText('N/A', ax + 24, tileY + 76)
   }
 
-  // Leaders / laggards
   const mw = (CW - gap) / 2
   drawMovers(ctx, p, 'LEADERS', input.leaders, PAD, 1076, mw, 156, p.up)
   drawMovers(ctx, p, 'LAGGARDS', input.laggards, PAD + mw + gap, 1076, mw, 156, p.down)
 
-  // Footer
   ctx.fillStyle = p.line
   ctx.fillRect(PAD, 1262, CW, 2)
   ctx.fillStyle = p.faint

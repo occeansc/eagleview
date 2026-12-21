@@ -45,14 +45,14 @@ test('relative volume: last completed session over the 20 before it', () => {
 })
 
 test('computeTechnicals: distance from averages, 52W range and position', () => {
-  const closes = rising(400)                                   // 100 … 499
+  const closes = rising(400)
   const out = T.computeTechnicals({ symbol: 'X', currency: 'USD', bars: mk(closes), partialLast: false })
   const price = 499
   near(out.price, price)
   near(out.ma20DistPct, (price / (price - 9.5) - 1) * 100)
   near(out.ma50DistPct, (price / (price - 24.5) - 1) * 100)
   near(out.ma200DistPct, (price / (price - 99.5) - 1) * 100)
-  assert.equal(out.high52, 500)                                // last high = 499 + 1
+  assert.equal(out.high52, 500)
   const yearBars = mk(closes).filter(b => b.t >= mk(closes)[399].t - 365 * DAY)
   assert.equal(out.low52, Math.min(...yearBars.map(b => b.l)))
   near(out.rangePos52, ((price - out.low52) / (out.high52 - out.low52)) * 100)
@@ -76,7 +76,7 @@ test('an unfinished session is excluded from volume, ATR and RSI but not from th
   const partial = T.computeTechnicals({ symbol: 'X', currency: 'USD', bars, partialLast: true })
   const done    = T.computeTechnicals({ symbol: 'X', currency: 'USD', bars, partialLast: false })
   near(partial.relVolume, 1)                                    // yesterday vs the 20 before it
-  near(done.relVolume, 50 / 1000)                               // last bar was complete and genuinely thin
+  near(done.relVolume, 50 / 1000)
   near(partial.price, 159)
 })
 

@@ -78,13 +78,11 @@ export default function MarketRegime({ sectors, sentiment }: { sectors: Sector[]
           : '0 1px 0 rgba(255,255,255,0.7) inset, 0 1px 4px rgba(0,0,0,0.04)',
       }}
     >
-      {/* Pulsing dot */}
       <span className="relative flex items-center justify-center w-2 h-2">
         <span className={`absolute inline-flex w-full h-full rounded-full pulse-blip ${menuAccent.dot} opacity-60`} />
         <span className={`relative w-2 h-2 rounded-full ${menuAccent.dot}`} />
       </span>
 
-      {/* Label + sub */}
       <span className={`text-[10px] font-bold tracking-wide ${cfg.text}`}>
         {cfg.label}
       </span>

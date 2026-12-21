@@ -4,9 +4,9 @@ const { load } = require('./load.cjs')
 const E = load('lib/earningsDates.ts')
 
 test('today is the New York calendar date, whatever the machine zone', () => {
-  assert.equal(E.newYorkToday(new Date('2026-12-21T04:59:00Z')), '2026-12-20')   // 23:59 EST Sunday
-  assert.equal(E.newYorkToday(new Date('2026-12-21T05:00:00Z')), '2026-12-21')   // midnight EST
-  assert.equal(E.newYorkToday(new Date('2026-07-04T03:59:00Z')), '2026-07-03')   // EDT
+  assert.equal(E.newYorkToday(new Date('2026-12-21T04:59:00Z')), '2026-12-20')
+  assert.equal(E.newYorkToday(new Date('2026-12-21T05:00:00Z')), '2026-12-21')
+  assert.equal(E.newYorkToday(new Date('2026-07-04T03:59:00Z')), '2026-07-03')
   assert.equal(E.newYorkToday(new Date('2026-07-04T04:00:00Z')), '2026-07-04')
 })
 

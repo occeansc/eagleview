@@ -20,10 +20,10 @@ const ShareSheet = dynamic(() => import('./ShareSheet'), { ssr: false })
 
 /** Optional: lets the modal step through a list (e.g. the assets of a sector). */
 export interface TickerPager {
-  index:   number          // 0-based position in the list
+  index:   number
   total:   number
-  onPrev?: () => void      // absent on the first item
-  onNext?: () => void      // absent on the last item
+  onPrev?: () => void
+  onNext?: () => void
 }
 
 interface Props {
@@ -100,7 +100,6 @@ const TILES: { label: string; key: keyof SectorHolding }[] = [
   { label: 'YTD', key: 'ytd_pct'       },
 ]
 
-/* ── Component ─────────────────────────────────────────────────────────── */
 export default function TickerModal({ holding, sectorName, onClose, pager }: Props) {
   const { theme } = useTheme()
   const isDark = theme === 'dark'
@@ -232,9 +231,7 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
       <div ref={sheetRef} role="dialog" aria-modal={!shareOpen || undefined} aria-label={`${holding.ticker} asset`} className="modal-sheet w-full sm:max-w-lg sm:rounded-[28px] rounded-t-[28px] flex flex-col overflow-hidden bg-white dark:bg-slate-900">
         <div ref={contentRef} className="flex flex-col min-h-0 flex-1">
 
-        {/* ── Gradient header ── */}
         <div className="shrink-0" style={{ background: headerBg }}>
-          {/* Drag handle */}
           <div className="sm:hidden flex justify-center pt-3 pb-1">
             <div className={`w-10 h-1 rounded-full ${neutral ? 'bg-slate-300/50 dark:bg-slate-600/60' : pos ? 'bg-emerald-300/50 dark:bg-emerald-400/50' : 'bg-rose-300/50 dark:bg-rose-400/50'}`} />
           </div>
@@ -281,10 +278,8 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
           </div>
         </div>
 
-        {/* ── Scrollable body ── */}
         <div data-ticker-scroll className="overflow-y-auto overscroll-contain">
 
-          {/* Performance heatmap */}
           <div className="px-5 pt-5 pb-4">
             <p className="text-[8px] font-bold tracking-[0.10em] uppercase text-slate-400 dark:text-slate-500 mb-3">
               Performance
@@ -351,7 +346,6 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
 
           <TickerKeyStats info={info} loading={loading} />
 
-          {/* About section */}
           <div className="px-5 pb-5">
             <div className="h-px bg-slate-100 dark:bg-white/10 mb-4" />
             <p className="text-[8px] font-bold tracking-[0.10em] uppercase text-slate-400 dark:text-slate-500 mb-3">
@@ -359,7 +353,6 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
             </p>
 
             {loading ? (
-              /* Skeleton */
               <div className="space-y-2 animate-pulse">
                 <div className="h-3 bg-slate-100 dark:bg-white/10 rounded-full w-full" />
                 <div className="h-3 bg-slate-100 dark:bg-white/10 rounded-full w-[95%]" />
@@ -371,7 +364,6 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
                 <p className="text-[13px] text-slate-600 dark:text-slate-400 leading-relaxed font-medium">
                   {info.description}
                 </p>
-                {/* Chips row */}
                 <div className="flex flex-wrap gap-2 mt-3">
                   {info.industry && (
                     <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-white/10 px-2.5 py-1 rounded-full border border-slate-200/60 dark:border-white/20">
@@ -398,9 +390,8 @@ export default function TickerModal({ holding, sectorName, onClose, pager }: Pro
           </div>
         </div>
 
-        </div>{/* end swipe-animated content */}
+        </div>
 
-        {/* Footer */}
         <div className="px-5 py-3 border-t border-slate-100 dark:border-white/10 bg-white/90 dark:bg-slate-900/90 shrink-0 flex items-center justify-between">
           {pager && pager.total > 0 ? (
             <div className="flex items-center gap-0.5 -ml-1.5" data-testid="ticker-pager">

@@ -18,7 +18,6 @@ export default function ThemeToggle({ className = '' }: { className?: string }) 
           : 'bg-slate-900/8 border border-slate-900/10'
       } ${className}`}
     >
-      {/* Thumb */}
       <span
         className={`absolute top-[2px] w-[15px] h-[15px] rounded-full flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
           isDark

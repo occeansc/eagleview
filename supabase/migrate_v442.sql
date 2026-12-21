@@ -7,7 +7,6 @@ ALTER TABLE sectors ADD COLUMN IF NOT EXISTS half_year_rank_change INTEGER;
 ALTER TABLE sectors ADD COLUMN IF NOT EXISTS breadth_6m           NUMERIC;
 ALTER TABLE sectors ADD COLUMN IF NOT EXISTS prev_half_year_pct   NUMERIC;
 
--- benchmarks: 6M return
 ALTER TABLE benchmarks ADD COLUMN IF NOT EXISTS half_year_pct NUMERIC;
 
 -- sector_holdings: already added in migrate_v440 — safe to re-run

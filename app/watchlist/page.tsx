@@ -64,7 +64,7 @@ export default function WatchlistPage() {
       setFailed(false)
       setHoldings(data as WatchlistHolding[])
       setLoading(false)
-      try { localStorage.setItem(ROWS_KEY, JSON.stringify({ rows: data, at: Date.now() })) } catch { /* ignore */ }
+      try { localStorage.setItem(ROWS_KEY, JSON.stringify({ rows: data, at: Date.now() })) } catch {  }
     }).catch(() => { if (active) { setFailed(true); setLoading(false) } })
     return () => { active = false }
   }, [ready, pinnedKey, attempt])

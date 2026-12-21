@@ -9,9 +9,9 @@ import { useEffect, useRef, type RefObject } from 'react'
  */
 
 export interface SwipeSample {
-  dx: number          // end.x - start.x (px)
-  dy: number          // end.y - start.y (px)
-  dt: number          // ms between down and up
+  dx: number
+  dy: number
+  dt: number
   startX: number      // where the touch began (px from the left of the viewport)
   viewportW: number
 }
@@ -23,7 +23,7 @@ const FAST_DISTANCE  = 36    // a short flick is fine if it is quick…
 const FAST_SPEED     = 0.45  // …px per ms
 const MAX_DURATION   = 700   // slow, hesitant movements are not swipes
 const AXIS_RATIO     = 1.8   // mostly horizontal, so vertical scrolling never triggers it
-const EDGE_GUARD     = 16    // leave the OS edge-back gesture alone
+const EDGE_GUARD     = 16
 
 export function classifySwipe({ dx, dy, dt, startX, viewportW }: SwipeSample): SwipeDirection {
   if (![dx, dy, dt, startX, viewportW].every(Number.isFinite)) return null

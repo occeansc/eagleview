@@ -73,7 +73,7 @@ with sync_playwright() as p:
     page.get_by_role('button',name='Previous sector').click()
     assert sector_name()=='Technology sector'
     assert page.get_by_role('button',name='Previous sector').is_disabled()
-    swipe(60,title_pt(),140)                # first sector: bounded
+    swipe(60,title_pt(),140)
     assert sector_name()=='Technology sector'
     page.locator('[role=dialog][aria-label$=" sector"]').focus()
     page.keyboard.press('ArrowRight')
@@ -81,7 +81,7 @@ with sync_playwright() as p:
     page.keyboard.press('ArrowLeft')
     assert sector_name()=='Technology sector'
     # An open asset owns the gesture: it pages assets, the sector underneath does not move.
-    rows.first.click(); pager.wait_for(); page.wait_for_timeout(500)   # let the asset sheet finish rising
+    rows.first.click(); pager.wait_for(); page.wait_for_timeout(500)
     swipe(250,page.get_by_role('dialog',name='FIX18 asset').bounding_box()['y']+120,-140)
     assert '2 / 23' in pager.inner_text() and sector_name()=='Technology sector'
     page.keyboard.press('Escape'); page.keyboard.press('Escape') if pager.count() else None
