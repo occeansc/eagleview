@@ -156,7 +156,6 @@ export default function Nav() {
 
   return (
     <>
-      <div className="safe-top" aria-hidden="true" />
       <nav className="nav-glass hidden sm:flex items-center justify-between px-6 xl:px-8 py-3 sticky top-0 z-40">
         <div className="flex items-center">
           <Link href="/" className="flex items-center gap-2.5 mr-5 group">
@@ -228,9 +227,11 @@ export default function Nav() {
           a full-width bar with a one-sided border — wrong shape entirely
           for a small floating circular control). */}
       <div
-        className="sm:hidden fixed top-[calc(env(safe-area-inset-top,0px)+8px)] right-2.5 z-50 inline-flex rounded-full bg-white dark:bg-slate-900"
+        className="sm:hidden fixed top-[calc(env(safe-area-inset-top,0px)+8px)] right-2.5 z-50 inline-flex rounded-full bg-white/95 dark:bg-slate-900/95"
         style={{
           padding: 3,
+          backdropFilter: 'var(--glass-blur-nav)',
+          WebkitBackdropFilter: 'var(--glass-blur-nav)',
           border: '1px solid var(--border-default)',
           boxShadow: '0 2px 12px rgba(0,0,0,0.25)',
         }}
