@@ -308,13 +308,10 @@
   }
 }
 
-.safe-top {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 40;
-  height: env(safe-area-inset-top, 0px);
-  background: var(--bg-surface-1);
-}
 .nav-glass {
-  background: var(--bg-surface-1);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur-nav);
+  -webkit-backdrop-filter: var(--glass-blur-nav);
   border-bottom: 1px solid rgba(255,255,255,0.7);
   box-shadow: 0 1px 0 rgba(255,255,255,0.90) inset, 0 2px 16px rgba(0,0,0,0.04);
 }
